@@ -238,9 +238,9 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
      paid:'مدفوع: نفس الاستخدام هنا (السعر اللحظي).',
      signup:'https://finnhub.io/register'},
     {id:'tipranks',name:'TipRanks',kind:'extra',
-     free:'اختياري: لزر «رأي TipRanks» فقط (المحللين، Smart Score، الأخبار). كل ضغطة = طلب واحد، ويُحفظ الرأي يومًا كاملًا.',
-     paid:'اختياري: لزر «رأي TipRanks» فقط. كل ضغطة = طلب واحد، ويُحفظ الرأي يومًا كاملًا.',
-     signup:'https://mcp.tipranks.com/dev/signup'}
+     free:'اختياري: لزر «رأي TipRanks». مفتاح TipRanks محفوظ داخل الوسيط في Cloudflare، وهنا تضع رابط الوسيط ورمزه فقط.',
+     paid:'اختياري: لزر «رأي TipRanks». مفتاح TipRanks محفوظ داخل الوسيط في Cloudflare، وهنا تضع رابط الوسيط ورمزه فقط.',
+     signup:'https://dash.cloudflare.com'}
   ];
   var LS_KEY='chart-analyzer-standalone';
 
@@ -294,6 +294,12 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
     SOURCES.forEach(function(s){
       var c=h('div',{class:'card'}), active=!!key(s.id);
       c.appendChild(h('div',{class:'head'},h('h3',{text:s.name}),h('span',{class:'badge'+(active?' on':''),text:active?(paid(s.id)?'مفعّل · مدفوع':'مفعّل · مجاني'):'غير مفعّل'})));
+      if(s.id==='tipranks'){
+        c.appendChild(proxyField('tipranks','رابط الوسيط: https://….workers.dev',false));
+        c.appendChild(proxyField('tipranks_token','رمز الوسيط (ACCESS_TOKEN)',true));
+        c.appendChild(h('p',{class:'small',text:s.free}));
+        box.appendChild(c);return;
+      }
       /* خانة نص عادية (مو كلمة سر) عشان Chrome و Safari ما يحفظونها ولا يعبّونها تلقائيًا. الإخفاء بالشكل فقط. */
       var inp=h('input',{type:'text',class:'key masked',name:'k-'+s.id+'-'+Math.random().toString(36).slice(2,7),placeholder:'المفتاح (اتركه فاضي إذا ما تبي المصدر)',
         autocomplete:'off',autocorrect:'off',autocapitalize:'off',spellcheck:'false','data-lpignore':'true','data-1p-ignore':'true','data-form-type':'other','aria-label':'مفتاح '+s.id});
@@ -302,7 +308,6 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
         var v=inp.value.trim();
         /* حماية: مفتاح TipRanks يبدأ بـ tr_ ، ما ينفع في خانة مصدر ثاني */
         if(v&&s.id!=='tipranks'&&/^tr_/.test(v)){toast('هذا مفتاح TipRanks، مو مفتاح '+s.name);inp.value=state.cfg.keys[s.id]||'';return}
-        if(v&&s.id==='tipranks'&&!/^tr_/.test(v)){toast('مفتاح TipRanks يبدأ بـ tr_live_');inp.value=state.cfg.keys[s.id]||'';return}
         state.cfg.keys[s.id]=v;persist();renderSettings();renderSrc();
       });
       var eye=h('button',{type:'button',class:'eye','aria-label':'إظهار المفتاح',text:'👁'});
@@ -330,6 +335,21 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
     tools.appendChild(h('button',{type:'button',class:'ghost',text:'لصق إعدادات',onclick:function(){pasteBox.hidden=false;ta.focus()}}));
     box.appendChild(tools);
     box.appendChild(pasteBox);
+  }
+  function proxyField(id,ph,mask){
+    var inp=h('input',{type:'text',class:'key'+(mask?' masked':''),name:'p-'+id+'-'+Math.random().toString(36).slice(2,7),placeholder:ph,
+      autocomplete:'off',autocorrect:'off',autocapitalize:'off',spellcheck:'false','data-lpignore':'true','data-1p-ignore':'true','aria-label':ph});
+    inp.value=state.cfg.keys[id]||'';
+    inp.addEventListener('change',function(){
+      var v=inp.value.trim();
+      if(/^tr_/.test(v)){toast('مفتاح TipRanks مكانه في Cloudflare، مو هنا');inp.value=state.cfg.keys[id]||'';return}
+      if(id==='tipranks'&&v){v=v.replace(/\/+$/,'');if(!/^https:\/\/[^\s]+\.workers\.dev$/.test(v)){toast('الرابط لازم يبدأ بـ https:// وينتهي بـ workers.dev');inp.value=state.cfg.keys[id]||'';return}}
+      state.cfg.keys[id]=v;persist();renderSettings();
+    });
+    var row=h('div',{class:'keyrow'},inp);
+    if(mask){var eye=h('button',{type:'button',class:'eye','aria-label':'إظهار',text:'👁'});
+      eye.addEventListener('click',function(){inp.classList.toggle('masked')});row.appendChild(eye)}
+    return row;
   }
   function toggleSettings(show){var s=$('settings');s.hidden=!show;$('gear').setAttribute('aria-expanded',String(show));if(show)renderSettings()}
   $('gear').addEventListener('click',function(){toggleSettings($('settings').hidden)});
@@ -748,37 +768,14 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
     Object.keys(c).forEach(function(k){if(Date.now()-c[k].at>TR_DAY)delete c[k]});
     c[tk]={at:Date.now(),data:data};localStorage.setItem(TR_CACHE,JSON.stringify(c))}catch(e){}}
 
+  /* الطلب يروح للوسيط في Cloudflare، والوسيط يكلم TipRanks بمفتاحك المحفوظ عنده */
   async function tipranksCall(tool,args){
-    var url='https://mcp.tipranks.com/mcp/?apikey='+encodeURIComponent(key('tipranks'));
-    var sid=null;
-    async function post(body){
-      var hd={'content-type':'application/json','accept':'application/json, text/event-stream'};
-      if(sid)hd['mcp-session-id']=sid;
-      var r;
-      try{r=await fetch(url,{method:'POST',headers:hd,body:JSON.stringify(body)})}
-      catch(e){throw fail('المتصفح ما قدر يتصل بـ TipRanks. غالبًا TipRanks لا يسمح بالاتصال المباشر من المواقع، أو الإنترنت مقطوع.')}
-      var s2=r.headers.get('mcp-session-id');if(s2)sid=s2;
-      var txt=await r.text();
-      if(r.status===401||r.status===403)throw fail('مفتاح TipRanks غير صحيح أو منتهي.');
-      if(r.status===429)throw fail('خلص رصيد TipRanks أو طلبات كثيرة. جرّب لاحقًا.');
-      if(!r.ok&&r.status!==202)throw fail('خطأ من TipRanks (رمز '+r.status+'): '+txt.slice(0,120));
-      if(!txt)return null;
-      if((r.headers.get('content-type')||'').indexOf('event-stream')>-1){
-        var msg=null;txt.split('\n').forEach(function(line){if(line.indexOf('data:')===0){try{var j=JSON.parse(line.slice(5));if(j&&(j.result||j.error))msg=j}catch(e){}}});
-        return msg;
-      }
-      try{return JSON.parse(txt)}catch(e){return null}
-    }
-    var init=await post({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'chart-analyzer',version:'1.0'}}});
-    if(init&&init.error)throw fail('TipRanks رفض الاتصال: '+String(init.error.message||'').slice(0,120));
-    try{await post({jsonrpc:'2.0',method:'notifications/initialized'})}catch(e){}
-    var res=await post({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:tool,arguments:args}});
-    if(!res)throw fail('ما وصل رد من TipRanks.');
-    if(res.error)throw fail('TipRanks: '+String(res.error.message||'').slice(0,160));
-    var R=res.result||{},txt2=R.content&&R.content[0]&&R.content[0].text;
-    if(R.isError)throw fail('TipRanks: '+String(txt2||'خطأ').slice(0,160));
-    var p=R.structuredContent;
-    if(!p&&txt2){try{p=JSON.parse(txt2)}catch(e){p=null}}
+    var r,j=null;
+    try{r=await fetch(key('tipranks')+'/',{method:'POST',headers:{'content-type':'application/json','x-access-token':key('tipranks_token')},body:JSON.stringify({tool:tool,args:args})})}
+    catch(e){throw fail('ما قدرت أتصل بالوسيط. تأكد من رابط الوسيط في الإعدادات ومن الإنترنت.')}
+    try{j=await r.json()}catch(e){}
+    if(!r.ok||!j||j.error)throw fail((j&&j.error)||('خطأ من الوسيط (رمز '+r.status+')'));
+    var p=j.data;
     if(p&&p.result&&!p.assetsData)p=p.result;
     return p;
   }
@@ -813,8 +810,8 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
 
   function tipranksSection(tk){
     var sec=h('section',null,h('h2',{text:'رأي TipRanks'})),box=h('div');
-    if(!key('tipranks')){
-      sec.appendChild(h('p',{class:'small',text:'اختياري: أضف مفتاح TipRanks من ⚙︎ الإعدادات لتظهر آراء المحللين والـ Smart Score.'}));
+    if(!key('tipranks')||!key('tipranks_token')){
+      sec.appendChild(h('p',{class:'small',text:'اختياري: أضف رابط الوسيط ورمزه من ⚙︎ الإعدادات لتظهر آراء المحللين والـ Smart Score.'}));
       return sec;
     }
     var cached=trCacheGet(tk);
