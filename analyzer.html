@@ -66,7 +66,13 @@ button,input,select{font:inherit;color:inherit}
 .card .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .badge{font-size:.75rem;border-radius:999px;padding:2px 10px;border:1px solid var(--line);color:var(--muted)}
 .badge.on{color:var(--up);border-color:var(--up)}
-.card input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;width:100%;direction:ltr;font-family:var(--font-mono);font-size:.9rem}
+.card input,.card textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;width:100%;direction:ltr;font-family:var(--font-mono);font-size:.9rem;color:var(--fg)}
+.card textarea{resize:vertical}
+.keyrow{display:flex;gap:6px}
+.keyrow input{flex:1}
+.key.masked{-webkit-text-security:disc;text-security:disc}
+.eye{flex:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;width:44px;cursor:pointer}
+.eye[aria-pressed="true"]{border-color:var(--accent)}
 .card .seg{background:var(--bg)}
 .small{font-size:.8rem;color:var(--muted)}
 .row2{display:flex;gap:8px;flex-wrap:wrap}
@@ -288,10 +294,20 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
     SOURCES.forEach(function(s){
       var c=h('div',{class:'card'}), active=!!key(s.id);
       c.appendChild(h('div',{class:'head'},h('h3',{text:s.name}),h('span',{class:'badge'+(active?' on':''),text:active?(paid(s.id)?'مفعّل · مدفوع':'مفعّل · مجاني'):'غير مفعّل'})));
-      var inp=h('input',{type:'password',placeholder:'المفتاح (اتركه فاضي إذا ما تبي المصدر)',autocomplete:'off',spellcheck:'false','aria-label':'مفتاح '+s.name});
+      /* خانة نص عادية (مو كلمة سر) عشان Chrome و Safari ما يحفظونها ولا يعبّونها تلقائيًا. الإخفاء بالشكل فقط. */
+      var inp=h('input',{type:'text',class:'key masked',name:'k-'+s.id+'-'+Math.random().toString(36).slice(2,7),placeholder:'المفتاح (اتركه فاضي إذا ما تبي المصدر)',
+        autocomplete:'off',autocorrect:'off',autocapitalize:'off',spellcheck:'false','data-lpignore':'true','data-1p-ignore':'true','data-form-type':'other','aria-label':'مفتاح '+s.id});
       inp.value=state.cfg.keys[s.id]||'';
-      inp.addEventListener('change',function(){state.cfg.keys[s.id]=inp.value.trim();persist();renderSettings();renderSrc()});
-      c.appendChild(inp);
+      inp.addEventListener('change',function(){
+        var v=inp.value.trim();
+        /* حماية: مفتاح TipRanks يبدأ بـ tr_ ، ما ينفع في خانة مصدر ثاني */
+        if(v&&s.id!=='tipranks'&&/^tr_/.test(v)){toast('هذا مفتاح TipRanks، مو مفتاح '+s.name);inp.value=state.cfg.keys[s.id]||'';return}
+        if(v&&s.id==='tipranks'&&!/^tr_/.test(v)){toast('مفتاح TipRanks يبدأ بـ tr_live_');inp.value=state.cfg.keys[s.id]||'';return}
+        state.cfg.keys[s.id]=v;persist();renderSettings();renderSrc();
+      });
+      var eye=h('button',{type:'button',class:'eye','aria-label':'إظهار المفتاح',text:'👁'});
+      eye.addEventListener('click',function(){inp.classList.toggle('masked');eye.setAttribute('aria-pressed',String(!inp.classList.contains('masked')))});
+      c.appendChild(h('div',{class:'keyrow'},inp,eye));
       var seg=h('div',{class:'seg two',role:'group','aria-label':'نوع الاشتراك'});
       [['free','مجاني'],['paid','مدفوع']].forEach(function(p){
         seg.appendChild(h('button',{type:'button','aria-pressed':String((state.cfg.plans[s.id]||'free')===p[0]),text:p[1],onclick:function(){state.cfg.plans[s.id]=p[0];persist();renderSettings();renderSrc()}}));
@@ -303,11 +319,17 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
     });
     var tools=h('div',{class:'row2'});
     tools.appendChild(h('button',{type:'button',class:'ghost',text:'نسخ الإعدادات احتياطيًا',onclick:function(){copy(JSON.stringify(state.cfg))}}));
-    tools.appendChild(h('button',{type:'button',class:'ghost',text:'لصق إعدادات',onclick:function(){
-      var t=prompt('الصق نص الإعدادات المنسوخ:');if(!t)return;
-      try{var c=JSON.parse(t);if(c&&c.keys){state.cfg.keys=c.keys;state.cfg.plans=c.plans||{};persist();renderSettings();renderSrc();toast('تم')}else toast('النص غير صحيح')}catch(e){toast('النص غير صحيح')}
-    }}));
+    var pasteBox=h('div',{class:'card',hidden:'hidden'});
+    var ta=h('textarea',{rows:'3',placeholder:'الصق هنا نص الإعدادات المنسوخ',autocomplete:'off',spellcheck:'false','aria-label':'نص الإعدادات'});
+    pasteBox.appendChild(ta);
+    pasteBox.appendChild(h('div',{class:'row2'},
+      h('button',{type:'button',class:'ghost',text:'اعتمد',onclick:function(){
+        try{var c=JSON.parse(ta.value.trim());if(c&&c.keys){state.cfg.keys=c.keys;state.cfg.plans=c.plans||{};persist();renderSettings();renderSrc();toast('تم')}else toast('النص غير صحيح')}catch(e){toast('النص غير صحيح')}
+      }}),
+      h('button',{type:'button',class:'ghost',text:'إلغاء',onclick:function(){pasteBox.hidden=true;ta.value=''}})));
+    tools.appendChild(h('button',{type:'button',class:'ghost',text:'لصق إعدادات',onclick:function(){pasteBox.hidden=false;ta.focus()}}));
     box.appendChild(tools);
+    box.appendChild(pasteBox);
   }
   function toggleSettings(show){var s=$('settings');s.hidden=!show;$('gear').setAttribute('aria-expanded',String(show));if(show)renderSettings()}
   $('gear').addEventListener('click',function(){toggleSettings($('settings').hidden)});
@@ -354,7 +376,8 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
     var r;
     try{r=await fetch(url,{signal:signal})}catch(e){if(e&&e.name==='AbortError')throw e;throw fail('تعذر الاتصال. تأكد من الإنترنت.')}
     var j=null;try{j=await r.json()}catch(e){}
-    if(r.status===401||r.status===403)throw fail('المفتاح غير صحيح أو باقتك لا تشمل هذي البيانات.');
+    var pm=j&&(j.message||j.error||j.Information||j.Note)?' (رسالة المصدر: '+String(j.message||j.error||j.Information||j.Note).slice(0,140)+')':'';
+    if(r.status===401||r.status===403)throw fail('المفتاح غير صحيح أو باقتك لا تشمل هذي البيانات.'+pm);
     if(r.status===429)throw fail('وصلت لحد الطلبات. انتظر دقيقة.');
     if(!j)throw fail('رد غير مفهوم (رمز '+r.status+').');
     return j;
