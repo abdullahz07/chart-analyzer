@@ -260,7 +260,15 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
       if(saved.cfg){state.cfg.keys=saved.cfg.keys||{};state.cfg.plans=saved.cfg.plans||{}}
     }
   }catch(e){}
-  function persist(){try{localStorage.setItem(LS_KEY,JSON.stringify({v:2,frames:state.frames,inds:state.inds,dir:state.dir,src:state.src,cfg:state.cfg}))}catch(e){}}
+  /* المفاتيح مشتركة مع الرادار: نقرأ آخر نسخة محفوظة قبل أي حفظ أو نسخ، عشان ما نمسح مفتاح أضافه الرادار */
+  function readSaved(){try{var x=JSON.parse(localStorage.getItem(LS_KEY)||'null');return x&&x.cfg?x.cfg:null}catch(e){return null}}
+  function syncCfg(){var c=readSaved();if(c){state.cfg.keys=Object.assign({},c.keys||{});state.cfg.plans=Object.assign({},c.plans||{})}}
+  function persist(){try{
+    var c=readSaved();
+    if(c){state.cfg.keys=Object.assign({},c.keys||{},state.cfg.keys);state.cfg.plans=Object.assign({},c.plans||{},state.cfg.plans)}
+    localStorage.setItem(LS_KEY,JSON.stringify({v:2,frames:state.frames,inds:state.inds,dir:state.dir,src:state.src,cfg:state.cfg}))}catch(e){}}
+  /* إذا تغيّرت المفاتيح من لسان ثاني (الرادار)، نحدّثها هنا فورًا */
+  window.addEventListener('storage',function(e){if(e.key===LS_KEY){syncCfg();if(!$('settings').hidden)renderSettings();renderSrc()}});
   function key(id){return (state.cfg.keys[id]||'').trim()}
   function paid(id){return state.cfg.plans[id]==='paid'}
   function on(ind){return state.inds.indexOf(ind)>-1}
@@ -323,7 +331,7 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
       box.appendChild(c);
     });
     var tools=h('div',{class:'row2'});
-    tools.appendChild(h('button',{type:'button',class:'ghost',text:'نسخ الإعدادات احتياطيًا',onclick:function(){copy(JSON.stringify(state.cfg))}}));
+    tools.appendChild(h('button',{type:'button',class:'ghost',text:'نسخ الإعدادات احتياطيًا',onclick:function(){syncCfg();copy(JSON.stringify(state.cfg))}}));
     var pasteBox=h('div',{class:'card',hidden:'hidden'});
     var ta=h('textarea',{rows:'3',placeholder:'الصق هنا نص الإعدادات المنسوخ',autocomplete:'off',spellcheck:'false','aria-label':'نص الإعدادات'});
     pasteBox.appendChild(ta);
@@ -351,7 +359,7 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
       eye.addEventListener('click',function(){inp.classList.toggle('masked')});row.appendChild(eye)}
     return row;
   }
-  function toggleSettings(show){var s=$('settings');s.hidden=!show;$('gear').setAttribute('aria-expanded',String(show));if(show)renderSettings()}
+  function toggleSettings(show){if(show)syncCfg();var s=$('settings');s.hidden=!show;$('gear').setAttribute('aria-expanded',String(show));if(show)renderSettings()}
   $('gear').addEventListener('click',function(){toggleSettings($('settings').hidden)});
 
   /* ======================================================
@@ -719,7 +727,7 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
   function showErr(t){var b=$('errBox');b.textContent='';b.hidden=false;b.appendChild(h('div',{class:'err',role:'alert',text:t}))}
   function busy(onn,txt){$('go').disabled=onn;$('progress').hidden=!onn;if(txt)$('progTxt').textContent=txt;if(onn)$('out').hidden=true}
 
-  async function run(){
+  async function run(){syncCfg();
     var tk=$('ticker').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,'');
     if(!tk){$('ticker').focus();throw fail('اكتب رمز السهم.')}
     $('ticker').value=tk;
