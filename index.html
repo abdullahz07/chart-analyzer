@@ -50,7 +50,8 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
     {id:'analyzer',label:'المحلل',file:'analyzer.html'},
     {id:'quantity',label:'الكمية',file:'quantity.html'},
     {id:'size',label:'حجم الصفقة',file:'size.html'},
-    {id:'average',label:'المتوسط',file:'average.html'}
+    {id:'average',label:'المتوسط',file:'average.html'},
+    {id:'radar',label:'الرادار',file:'radar.html'}
   ];
   var tabs=document.getElementById('tabs'),pages=document.getElementById('pages'),frames={};
   var current=null;
@@ -87,6 +88,15 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
     t.btn=b;tabs.appendChild(b);
   });
   show(current);
+
+  /* أداة تطلب فتح أداة ثانية (مثل: الرادار يفتح السهم في المحلل) */
+  window.addEventListener('message',function(e){
+    if(e.origin!==location.origin||!e.data||e.data.type!=='open')return;
+    if(!TOOLS.some(function(t){return t.id===e.data.tab}))return;
+    var fresh=!frames[e.data.tab];
+    show(e.data.tab);
+    if(!fresh&&frames[e.data.tab].contentWindow)frames[e.data.tab].contentWindow.postMessage({type:'ticker',ticker:e.data.ticker},location.origin);
+  });
 })();
 </script>
 </body>

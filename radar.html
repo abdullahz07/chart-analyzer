@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>رادار الأسهم الصغيرة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* الرادار الهجين: المسح من مصادر مجانية، و TipRanks بضغطة زر فقط على السهم اللي يهمك */
+:root{
+  --bg:#0d1117; --surface:#151b23; --surface2:#1b232d; --line:#27303c;
+  --fg:#e8edf4; --muted:#8e9aab; --accent:#ff2e7e; --blue:#5aa9ff;
+  --up:#26c281; --down:#f2573f; --warn:#f0b429;
+  --font:'IBM Plex Sans Arabic','Segoe UI',Tahoma,system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.6;
+  padding:18px max(14px,env(safe-area-inset-left,0px)) 48px max(14px,env(safe-area-inset-right,0px));overflow-x:clip}
+main{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.5rem;margin:0;line-height:1.25}
+h2{font-size:.8rem;color:var(--muted);font-weight:600;margin:0 0 8px}
+p{margin:0}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sub{color:var(--muted);font-size:.9rem;margin-top:4px}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.ghost,.gear{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:42px;white-space:nowrap}
+.go{background:var(--accent);border:0;color:#fff;font-weight:700;border-radius:10px;padding:12px 18px;min-height:50px;width:100%;cursor:pointer;font-size:1.05rem}
+.go:disabled{opacity:.6;cursor:wait}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;width:100%}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer;color:var(--muted);min-height:38px}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--fg);background:var(--surface2)}
+#status{font-size:.88rem;color:var(--muted);min-height:22px}
+.prog{height:4px;background:var(--line);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tk{font:700 1.3rem/1 var(--mono);direction:ltr}
+.nm{color:var(--muted);font-size:.85rem;flex:1 1 140px;direction:ltr;text-align:right}
+.px{font:600 1.05rem var(--mono);direction:ltr}
+.ch{font:600 .95rem var(--mono);direction:ltr}
+.up{color:var(--up)} .dn{color:var(--down)}
+.meta{font-size:.8rem;color:var(--muted);margin-top:4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.tag{font-size:.8rem;padding:2px 10px;border-radius:999px;border:1px solid var(--line)}
+.tag.g{border-color:var(--up);color:var(--up)} .tag.w{border-color:var(--warn);color:var(--warn)} .tag.b{border-color:var(--down);color:var(--down)}
+.news{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.news li{font-size:.86rem;direction:ltr;text-align:left;border-inline-start:2px solid var(--line);padding-left:8px}
+.news a{color:var(--fg);text-decoration:none}
+.news small{color:var(--muted);display:block}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.act a,.act button{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);text-decoration:none;font-size:.88rem;cursor:pointer}
+.why{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface2);font-size:.9rem}
+.why .en{direction:ltr;text-align:left;color:var(--muted);font-size:.84rem;margin-top:4px}
+.empty{text-align:center;color:var(--muted);padding:24px 10px}
+.settings{display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.scard{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.scard .h{display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:.75rem;border-radius:999px;padding:2px 10px;border:1px solid var(--line);color:var(--muted)}
+.badge.on{color:var(--up);border-color:var(--up)}
+.keyrow{display:flex;gap:6px}
+.keyrow input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;direction:ltr;font-family:var(--mono);font-size:.88rem}
+.key.masked{-webkit-text-security:disc}
+.eye{flex:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;width:44px;cursor:pointer}
+.small{font-size:.8rem;color:var(--muted)}
+.small a{color:var(--blue)}
+.note{font-size:.8rem;color:var(--muted)}
+.err{border:1px solid var(--down);border-radius:10px;padding:10px 12px;white-space:pre-line;font-size:.9rem}
+details.how{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:.86rem;color:var(--muted)}
+details.how summary{cursor:pointer;color:var(--fg);font-weight:600}
+details.how ul{margin:8px 0 0;padding-inline-start:18px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.88rem;z-index:20}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div>
+      <h1>رادار الأسهم الصغيرة</h1>
+      <p class="sub">الأسهم المتحركة اليوم وأخبارها، مرتبة حسب قوة الخبر.</p>
+    </div>
+    <button class="gear" id="gear" type="button" aria-expanded="false">⚙︎ المفاتيح</button>
+  </header>
+
+  <section id="settings" class="settings" hidden aria-label="المفاتيح"></section>
+
+  <button class="go" id="scan" type="button">ابدأ المسح</button>
+
+  <div class="bar">
+    <select id="maxp" aria-label="أقصى سعر">
+      <option value="1">أقل من 1$</option><option value="2">أقل من 2$</option><option value="5" selected>أقل من 5$</option><option value="10">أقل من 10$</option><option value="20">أقل من 20$</option>
+    </select>
+    <select id="chg" aria-label="الحركة">
+      <option value="any" selected>أي حركة</option><option value="up">صاعد فقط</option><option value="10">صاعد +10%</option><option value="20">صاعد +20%</option><option value="down">نازل فقط</option>
+    </select>
+    <select id="minv" aria-label="أقل حجم تداول">
+      <option value="0" selected>أي حجم</option><option value="100000">حجم +100 ألف</option><option value="1000000">حجم +1 مليون</option>
+    </select>
+    <select id="halal" aria-label="الفحص الشرعي">
+      <option value="all" selected>بدون فحص شرعي</option><option value="ok">🟢 شرعي فقط</option><option value="notbad">استبعد غير الشرعي</option>
+    </select>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="نوع الخبر"></div>
+
+  <div>
+    <div id="status" role="status" aria-live="polite">اضغط «ابدأ المسح».</div>
+    <div class="prog"><i id="pg"></i></div>
+  </div>
+
+  <section id="list" aria-live="polite"></section>
+
+  <details class="how">
+    <summary>كيف يشتغل الرادار؟</summary>
+    <ul>
+      <li>القائمة: الأكثر صعودًا ونزولًا وتداولًا من FMP و Alpha Vantage (مجانًا، 4 طلبات للمسح).</li>
+      <li>الأخبار: آخر 3 أيام لكل سهم من Finnhub (مجانًا). يقرأ العناوين ويصنّفها بالكلمات: دمج، عقد، FDA، طرح أسهم، تقسيم عكسي، تحذير إدراج.</li>
+      <li>قوة الخبر: الأخبار الإيجابية تزيد النقاط، والتحذيرات (طرح أسهم، تقسيم عكسي، إدراج) تنقصها.</li>
+      <li>«سبب الحركة من TipRanks»: بضغطة زر فقط، طلب واحد من رصيدك، ويُحفظ يومًا كاملًا.</li>
+      <li>الفحص الشرعي من FMP على معايير AAOIFI: نشاط مباح، الديون أقل من 30% من القيمة السوقية، النقد والاستثمارات أقل من 30%. يُحفظ 30 يومًا لكل سهم. هذا فحص بالأرقام وليس فتوى، ونسبة الدخل المحرم غير متوفرة فتأكد منها في Musaffa أو Zoya.</li>
+    </ul>
+  </details>
+  <p class="note">أداة لفرز الأخبار، وليست توصية شراء أو بيع. البيانات المجانية قد تتأخر.</p>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+  'use strict';
+  /* ======================================================
+     1) الإعدادات المشتركة مع المحلل (نفس المكان في المتصفح)
+     ====================================================== */
+  var LS_KEY='chart-analyzer-standalone';
+  function loadCfg(){try{var s=JSON.parse(localStorage.getItem(LS_KEY)||'{}');s.cfg=s.cfg||{};s.cfg.keys=s.cfg.keys||{};s.cfg.plans=s.cfg.plans||{};return s}catch(e){return {cfg:{keys:{},plans:{}}}}}
+  function key(id){return (loadCfg().cfg.keys[id]||'').trim()}
+  function setKey(id,v){var s=loadCfg();s.cfg.keys[id]=v;try{localStorage.setItem(LS_KEY,JSON.stringify(s))}catch(e){}}
+
+  var KEYS=[
+    {id:'fmp',name:'Financial Modeling Prep (FMP)',need:'للقائمة والفحص الشرعي. مجاني: 250 طلبًا يوميًا.',signup:'https://site.financialmodelingprep.com/register'},
+    {id:'finnhub',name:'Finnhub',need:'للأخبار. مجاني: 60 طلبًا بالدقيقة.',signup:'https://finnhub.io/register'},
+    {id:'alpha',name:'Alpha Vantage',need:'اختياري: قائمة إضافية مع حجم التداول. طلب واحد للمسح من 25 يوميًا.',signup:'https://www.alphavantage.co/support/#api-key'}
+  ];
+
+  function $(id){return document.getElementById(id)}
+  function h(tag,attrs){
+    var el=document.createElement(tag);
+    if(attrs)Object.keys(attrs).forEach(function(k){
+      if(k==='class')el.className=attrs[k];else if(k==='text')el.textContent=attrs[k];
+      else if(k.slice(0,2)==='on')el.addEventListener(k.slice(2),attrs[k]);else el.setAttribute(k,attrs[k]);
+    });
+    for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c==null||c===false)continue;el.appendChild(typeof c==='string'?document.createTextNode(c):c)}
+    return el;
+  }
+  var tt;function toast(t){var el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(function(){el.hidden=true},1800)}
+
+  function renderSettings(){
+    var box=$('settings');box.textContent='';
+    box.appendChild(h('p',{class:'small',text:'المفاتيح مشتركة مع المحلل، وتُحفظ في هذا الجهاز فقط. أقل شيء: FMP للقائمة، و Finnhub للأخبار.'}));
+    KEYS.forEach(function(k){
+      var on=!!key(k.id),c=h('div',{class:'scard'});
+      c.appendChild(h('div',{class:'h'},h('b',{text:k.name}),h('span',{class:'badge'+(on?' on':''),text:on?'مفعّل':'غير مفعّل'})));
+      var inp=h('input',{type:'text',class:'key masked',name:'r-'+k.id+'-'+Math.random().toString(36).slice(2,7),placeholder:'المفتاح',autocomplete:'off',autocorrect:'off',autocapitalize:'off',spellcheck:'false','data-lpignore':'true','data-1p-ignore':'true','aria-label':'مفتاح '+k.name});
+      inp.value=key(k.id);
+      inp.addEventListener('change',function(){var v=inp.value.trim();if(/^tr_/.test(v)){toast('هذا مفتاح TipRanks، مكانه في Cloudflare');inp.value=key(k.id);return}setKey(k.id,v);renderSettings()});
+      var eye=h('button',{type:'button',class:'eye','aria-label':'إظهار',text:'👁'});
+      eye.addEventListener('click',function(){inp.classList.toggle('masked')});
+      c.appendChild(h('div',{class:'keyrow'},inp,eye));
+      c.appendChild(h('p',{class:'small',text:k.need}));
+      c.appendChild(h('p',{class:'small'},'التسجيل: ',h('a',{href:k.signup,target:'_blank',rel:'noopener',text:k.signup.replace(/^https?:\/\//,'')})));
+      box.appendChild(c);
+    });
+    var tr=!!(key('tipranks')&&key('tipranks_token'));
+    box.appendChild(h('p',{class:'small',text:'TipRanks: '+(tr?'الوسيط مربوط ✓ (من إعدادات المحلل).':'غير مربوط. أضف رابط الوسيط ورمزه من إعدادات المحلل.')}));
+  }
+  function toggleSettings(show){$('settings').hidden=!show;$('gear').setAttribute('aria-expanded',String(show));if(show)renderSettings()}
+  $('gear').addEventListener('click',function(){toggleSettings($('settings').hidden)});
+
+  /* ======================================================
+     2) تصنيف الأخبار بالكلمات المفتاحية
+     ====================================================== */
+  var RULES=[
+    {k:'merger',l:'دمج / استحواذ',c:'g',s:2,re:/merg|acqui|buyout|takeover|to be acquired|definitive agreement|tender offer/i},
+    {k:'deal',l:'اتفاقية / عقد',c:'g',s:2,re:/contract|agreement|partner|collaborat|\bdeal\b|purchase order|award|licens|supply/i},
+    {k:'fda',l:'FDA / تجارب',c:'g',s:2,re:/\bFDA\b|approv|clinical|trial|phase (1|2|3|i|ii|iii)\b|breakthrough|orphan/i},
+    {k:'earn',l:'نتائج مالية',c:'',s:0,re:/earnings|revenue|quarter|results|guidance/i},
+    {k:'fsplit',l:'تقسيم',c:'g',s:1,re:/forward split|(?:^|[^e]\s)stock split/i},
+    {k:'rsplit',l:'تقسيم عكسي ⚠',c:'w',s:-2,re:/reverse (stock )?split/i},
+    {k:'dilute',l:'طرح أسهم / تخفيف ⚠',c:'b',s:-3,re:/offering|dilut|warrant|registered direct|at-the-market|private placement|\bshelf\b/i},
+    {k:'delist',l:'تحذير إدراج ⚠',c:'b',s:-2,re:/delist|deficiency|minimum bid|non-compliance|nasdaq notif/i}
+  ];
+  var FILTERS=[['all','الكل'],['good','إيجابي فقط'],['merger','دمج'],['deal','عقود'],['fda','FDA'],['split','تقسيم'],['warn','تحذيرات'],['nonews','بدون أخبار']];
+  var filt='all',data=[],busy=false;
+
+  /* ======================================================
+     3) جلب البيانات
+     ====================================================== */
+  function fail(m){var e=new Error(m);e.plain=m;return e}
+  async function getJSON(url){
+    var r;try{r=await fetch(url)}catch(e){throw fail('تعذر الاتصال')}
+    var j=null;try{j=await r.json()}catch(e){}
+    if(r.status===401||r.status===403)throw fail('المفتاح غير صحيح أو باقتك لا تشمل هذي البيانات'+(j&&(j['Error Message']||j.error||j.message)?' ('+String(j['Error Message']||j.error||j.message).slice(0,100)+')':''));
+    if(r.status===429)throw fail('وصلت لحد الطلبات');
+    if(!r.ok)throw fail('رمز '+r.status);
+    return j;
+  }
+  var US=function(t){return typeof t==='string'&&/^[A-Z]{1,5}$/.test(t)};
+  function num(x){var v=typeof x==='string'?parseFloat(x.replace('%','')):x;return isFinite(v)?v:null}
+  function ymd(d){return d.toISOString().slice(0,10)}
+
+  async function moversFMP(){
+    var k=encodeURIComponent(key('fmp')),out=[];
+    var lists=[['biggest-gainers','صعود'],['biggest-losers','نزول'],['most-actives','تداول']];
+    for(var i=0;i<lists.length;i++){
+      var j=await getJSON('https://financialmodelingprep.com/stable/'+lists[i][0]+'?apikey='+k);
+      if(j&&j['Error Message'])throw fail(String(j['Error Message']).slice(0,120));
+      (Array.isArray(j)?j:[]).forEach(function(x){out.push({t:x.symbol,name:x.name,price:num(x.price),chg:num(x.changesPercentage),vol:null,src:'FMP'})});
+    }
+    return out;
+  }
+  async function moversAV(){
+    var j=await getJSON('https://www.alphavantage.co/query?function=TOP_GAINERS_LOSERS&apikey='+encodeURIComponent(key('alpha')));
+    if(j&&(j.Note||j.Information))throw fail(String(j.Note||j.Information).slice(0,120));
+    var out=[];
+    ['top_gainers','top_losers','most_actively_traded'].forEach(function(g){
+      (j&&j[g]||[]).forEach(function(x){out.push({t:x.ticker,name:'',price:num(x.price),chg:num(x.change_percentage),vol:num(x.volume),src:'AV'})});
+    });
+    return out;
+  }
+  async function newsFinnhub(t){
+    var to=new Date(),from=new Date(Date.now()-3*864e5);
+    var j=await getJSON('https://finnhub.io/api/v1/company-news?symbol='+t+'&from='+ymd(from)+'&to='+ymd(to)+'&token='+encodeURIComponent(key('finnhub')));
+    return (Array.isArray(j)?j:[]).sort(function(a,b){return b.datetime-a.datetime}).slice(0,4).map(function(a){return {title:a.headline,summary:a.summary||'',url:a.url,src:a.source,at:a.datetime*1000}});
+  }
+
+  /* ======================================================
+     4) المسح
+     ====================================================== */
+  function setP(p,msg){$('pg').style.width=p+'%';if(msg)$('status').textContent=msg}
+  async function scan(){
+    if(busy)return;
+    if(!key('fmp')&&!key('alpha')){toggleSettings(true);setP(0,'أضف مفتاح FMP (أو Alpha Vantage) من ⚙︎ المفاتيح للقائمة.');return}
+    busy=true;$('scan').disabled=true;var problems=[];
+    try{
+      setP(5,'أجمع الأسهم المتحركة…');
+      var all=[];
+      if(key('fmp')){try{all=all.concat(await moversFMP())}catch(e){problems.push('FMP: '+(e.plain||e.message))}}
+      if(key('alpha')){try{all=all.concat(await moversAV())}catch(e){problems.push('Alpha Vantage: '+(e.plain||e.message))}}
+      /* دمج المكرر: نفس السهم من مصدرين يصير سطر واحد */
+      var map={};
+      all.filter(function(x){return US(x.t)&&x.price>0}).forEach(function(x){
+        var m=map[x.t];
+        if(!m)map[x.t]=x;
+        else{if(!m.name&&x.name)m.name=x.name;if(m.vol==null&&x.vol!=null)m.vol=x.vol;if(m.chg==null)m.chg=x.chg;if(m.src.indexOf(x.src)<0)m.src+=' + '+x.src}
+      });
+      var cand=Object.keys(map).map(function(k){return map[k]}).filter(function(x){return x.price<=20});
+      if(!cand.length)throw fail('ما رجعت أسهم من المصادر.'+(problems.length?'\n'+problems.join('\n'):''));
+      cand.sort(function(a,b){return Math.abs(b.chg||0)-Math.abs(a.chg||0)});
+      var top=cand.slice(0,25);
+      setP(30,top.length+' سهم تحت 20$. أجيب الأخبار…');
+      if(key('finnhub')){
+        for(var i=0;i<top.length;i++){
+          try{top[i].news=await newsFinnhub(top[i].t)}catch(e){top[i].news=[];if(i===0)problems.push('Finnhub: '+(e.plain||e.message))}
+          setP(30+65*(i+1)/top.length);
+        }
+      } else problems.push('بدون مفتاح Finnhub ما فيه أخبار. أضفه من ⚙︎ المفاتيح.');
+      data=top.map(function(x){
+        var news=x.news||[];
+        var text=news.map(function(a){return a.title+' '+a.summary}).join(' ');
+        var tags=RULES.filter(function(r){return r.re.test(text)}).map(function(r){return r.k});
+        var score=tags.reduce(function(s,k){return s+(RULES.filter(function(r){return r.k===k})[0].s)},0);
+        return {t:x.t,name:x.name||'',price:x.price,chg:x.chg||0,vol:x.vol,src:x.src,news:news,tags:tags,score:score};
+      });
+      try{localStorage.setItem('radar2-cache',JSON.stringify({at:Date.now(),data:data}))}catch(e){}
+      setP(100,'آخر تحديث '+new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})+' · '+data.length+' سهم'+(problems.length?' · ⚠ '+problems.join(' · '):''));
+    }catch(e){setP(0,e.plain||('خطأ: '+e.message))}
+    finally{busy=false;$('scan').disabled=false;render();maybeHalal()}
+  }
+  $('scan').addEventListener('click',scan);
+
+  /* ======================================================
+     5) الفحص الشرعي (FMP) — يُحفظ 30 يومًا
+     ====================================================== */
+  var halal={};try{halal=JSON.parse(localStorage.getItem('radar2-halal')||'{}')}catch(e){}
+  var HDAYS=30*864e5;
+  var HAR=/\bbank|bancorp|bancshares|insurance|assurance|casino|gaming|betting|wager|brew|winery|wine|spirits|distill|tobacco|cigar|vapor|vape|cannabis|marijuana|hemp|beer|liquor|lending|mortgage|pawn/i;
+  var HL={ok:['g','🟢 شرعي'],warn:['w','🟡 مشكوك'],bad:['b','🔴 غير شرعي'],unk:['','⚪ غير معروف']};
+  function pct(v){return (v*100).toFixed(0)+'%'}
+  async function checkHalal(list){
+    if(!key('fmp')||busy)return;
+    var need=list.filter(function(x){return !(halal[x.t]&&Date.now()-halal[x.t].at<HDAYS)}).map(function(x){return x.t});
+    if(!need.length)return;
+    busy=true;$('scan').disabled=true;
+    var k=encodeURIComponent(key('fmp'));
+    for(var i=0;i<need.length;i++){
+      var t=need[i];setP(100*i/need.length,'فحص شرعي: '+t+' ('+(i+1)+'/'+need.length+')');
+      var res={at:Date.now(),s:'unk',r:'ما فيه بيانات كافية'};
+      try{
+        var pr=await getJSON('https://financialmodelingprep.com/stable/profile?symbol='+t+'&apikey='+k);
+        var p=Array.isArray(pr)?pr[0]:null;
+        var bs=await getJSON('https://financialmodelingprep.com/stable/balance-sheet-statement?symbol='+t+'&limit=1&apikey='+k);
+        var b=Array.isArray(bs)?bs[0]:null;
+        var mc=p&&(p.marketCap||p.mktCap)||0, nm=(p&&(p.companyName||''))+' '+(p&&(p.industry||'')), sec=p&&p.sector||'';
+        if(/financial/i.test(sec))res={at:Date.now(),s:'bad',r:'قطاع مالي (بنوك/تأمين/إقراض)'};
+        else if(HAR.test(nm))res={at:Date.now(),s:'bad',r:'نشاط الشركة غير مباح'};
+        else if(b&&mc>0){
+          var d=(b.totalDebt||0)/mc,c=(b.cashAndShortTermInvestments||0)/mc;
+          if(d>=0.3)res={at:Date.now(),s:'bad',r:'الديون '+pct(d)+' من القيمة السوقية (الحد 30%)'};
+          else if(c>=0.3)res={at:Date.now(),s:'warn',r:'النقد والاستثمارات '+pct(c)+' من القيمة السوقية، قد تكون بفوائد'};
+          else res={at:Date.now(),s:'ok',r:'الديون '+pct(d)+' · النقد '+pct(c)};
+        }
+      }catch(e){res.r='تعذر الفحص: '+(e.plain||e.message)}
+      halal[t]=res;
+    }
+    try{localStorage.setItem('radar2-halal',JSON.stringify(halal))}catch(e){}
+    setP(100,'انتهى الفحص الشرعي لـ '+need.length+' سهم.');
+    busy=false;$('scan').disabled=false;render();
+  }
+  function maybeHalal(){if($('halal').value!=='all'&&data.length)checkHalal(base())}
+
+  /* ======================================================
+     6) سبب الحركة من TipRanks (عبر الوسيط) — يُحفظ يومًا
+     ====================================================== */
+  var TRC='radar2-tipranks';
+  function trGet(t){try{var c=JSON.parse(localStorage.getItem(TRC)||'{}')[t];return c&&Date.now()-c.at<864e5?c:null}catch(e){return null}}
+  function trSet(t,d){try{var c=JSON.parse(localStorage.getItem(TRC)||'{}');Object.keys(c).forEach(function(k){if(Date.now()-c[k].at>864e5)delete c[k]});c[t]={at:Date.now(),d:d};localStorage.setItem(TRC,JSON.stringify(c))}catch(e){}}
+  async function tipranksCatalyst(t){
+    var r,j=null;
+    try{r=await fetch(key('tipranks')+'/',{method:'POST',headers:{'content-type':'application/json','x-access-token':key('tipranks_token')},body:JSON.stringify({tool:'get_stock_catalyst',args:{tickers:t}})})}
+    catch(e){throw fail('ما قدرت أتصل بالوسيط')}
+    try{j=await r.json()}catch(e){}
+    if(!r.ok||!j||j.error)throw fail((j&&j.error)||('خطأ من الوسيط ('+r.status+')'));
+    var p=j.data;if(p&&p.result)p=p.result;
+    var arr=Array.isArray(p)?p:(p&&Array.isArray(p.data)?p.data:[]);
+    return arr.filter(function(x){return String(x.ticker).toUpperCase()===t})[0]||arr[0]||null;
+  }
+  function showWhy(box,c){
+    box.textContent='';box.hidden=false;
+    if(!c||!c.summary){box.appendChild(h('p',{text:'TipRanks ما عنده سبب مسجل لحركة هذا السهم.'}));return}
+    var s=c.sentiment==='positive'?['g','خبر إيجابي']:c.sentiment==='negative'?['b','خبر سلبي']:['','محايد'];
+    box.appendChild(h('div',null,h('b',{text:'سبب الحركة (TipRanks) '}),h('span',{class:'tag '+s[0],text:s[1]})));
+    box.appendChild(h('p',{class:'en',text:String(c.summary)}));
+  }
+
+  /* ======================================================
+     7) الفلاتر والعرض
+     ====================================================== */
+  var chips=$('chips');
+  FILTERS.forEach(function(f){chips.appendChild(h('button',{type:'button',class:'chip','data-f':f[0],'aria-pressed':String(f[0]===filt),text:f[1]}))});
+  chips.addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;filt=b.getAttribute('data-f');
+    Array.prototype.forEach.call(chips.children,function(x){x.setAttribute('aria-pressed',String(x===b))});render()});
+  ['maxp','chg','minv'].forEach(function(id){$(id).addEventListener('change',render)});
+  $('halal').addEventListener('change',function(){render();maybeHalal()});
+  try{['maxp','chg','minv','halal'].forEach(function(id){var v=localStorage.getItem('radar2-'+id);if(v&&Array.prototype.some.call($(id).options,function(o){return o.value===v}))$(id).value=v})}catch(e){}
+
+  function base(){
+    var mx=+$('maxp').value,cg=$('chg').value,mv=+$('minv').value;
+    try{['maxp','chg','minv','halal'].forEach(function(id){localStorage.setItem('radar2-'+id,$(id).value)})}catch(e){}
+    return data.filter(function(x){
+      if(x.price>mx)return false;
+      if(mv&&x.vol!=null&&x.vol<mv)return false;
+      var p=x.chg;
+      if(!(cg==='any'||(cg==='up'&&p>0)||(cg==='down'&&p<0)||(+cg>0&&p>=+cg)))return false;
+      if(filt==='all')return true;
+      if(filt==='good')return x.score>0;
+      if(filt==='nonews')return !x.news.length;
+      if(filt==='split')return x.tags.indexOf('fsplit')>-1||x.tags.indexOf('rsplit')>-1;
+      if(filt==='warn')return x.tags.some(function(k){return ['rsplit','dilute','delist'].indexOf(k)>-1});
+      return x.tags.indexOf(filt)>-1;
+    });
+  }
+  function fmtV(v){return v==null?'—':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?Math.round(v/1e3)+'K':String(v)}
+  function ago(ms){var m=Math.round((Date.now()-ms)/6e4);return m<60?'قبل '+m+' د':m<1440?'قبل '+Math.round(m/60)+' س':'قبل '+Math.round(m/1440)+' يوم'}
+
+  function render(){
+    var list=$('list');list.textContent='';
+    var hv=$('halal').value;
+    var v=base().filter(function(x){if(hv==='all')return true;var hh=halal[x.t];if(hv==='ok')return hh&&hh.s==='ok';return !hh||hh.s!=='bad'})
+      .sort(function(a,b){return b.score-a.score||Math.abs(b.chg)-Math.abs(a.chg)});
+    if(!data.length)return;
+    if(!v.length){list.appendChild(h('p',{class:'empty',text:'ما فيه أسهم تطابق الفلاتر. خفف الفلاتر أو اختر «الكل».'}));return}
+    var trOn=!!(key('tipranks')&&key('tipranks_token'));
+    v.forEach(function(x){
+      var card=h('article',{class:'card'});
+      card.appendChild(h('div',{class:'head'},
+        h('span',{class:'tk',text:x.t}),h('span',{class:'nm',text:x.name}),
+        h('span',{class:'px',text:'$'+x.price.toFixed(x.price<1?4:2)}),
+        h('span',{class:'ch '+(x.chg>=0?'up':'dn'),text:(x.chg>=0?'+':'')+x.chg.toFixed(1)+'%'})));
+      card.appendChild(h('div',{class:'meta',text:'حجم '+fmtV(x.vol)+' · قوة الخبر '+x.score+' · المصدر '+x.src}));
+      var hh=halal[x.t];
+      if(hh)card.appendChild(h('div',{class:'meta',text:'الشرعية: '+hh.r}));
+      var tags=h('div',{class:'tags'});
+      if(hh&&HL[hh.s])tags.appendChild(h('span',{class:'tag '+HL[hh.s][0],text:HL[hh.s][1]}));
+      x.tags.forEach(function(k){var r=RULES.filter(function(r){return r.k===k})[0];tags.appendChild(h('span',{class:'tag '+r.c,text:r.l}))});
+      if(!x.news.length)tags.appendChild(h('span',{class:'tag',text:'بدون أخبار'}));
+      card.appendChild(tags);
+      if(x.news.length){
+        var ul=h('ul',{class:'news'});
+        x.news.forEach(function(a){
+          var safe=typeof a.url==='string'&&a.url.indexOf('https://')===0;
+          ul.appendChild(h('li',null,safe?h('a',{href:a.url,target:'_blank',rel:'noopener',text:a.title}):h('span',{text:a.title}),h('small',{text:(a.src||'')+' · '+ago(a.at)})));
+        });
+        card.appendChild(ul);
+      }
+      var why=h('div',{class:'why',hidden:'hidden'});
+      var act=h('div',{class:'act'});
+      act.appendChild(h('button',{type:'button',text:'افتح في المحلل',onclick:function(){
+        try{localStorage.setItem('bag-ticker',x.t)}catch(e){}
+        if(window.parent&&window.parent!==window)window.parent.postMessage({type:'open',tab:'analyzer',ticker:x.t},location.origin);
+        else toast('انسخ الرمز وافتحه في المحلل: '+x.t);
+      }}));
+      if(trOn){
+        var c0=trGet(x.t);
+        var b=h('button',{type:'button',text:c0?'سبب الحركة (محفوظ)':'سبب الحركة من TipRanks'});
+        b.addEventListener('click',async function(){
+          var c=trGet(x.t);if(c){showWhy(why,c.d);return}
+          b.disabled=true;b.textContent='أجيب…';
+          try{var d=await tipranksCatalyst(x.t);trSet(x.t,d);showWhy(why,d);b.textContent='سبب الحركة (محفوظ)'}
+          catch(e){why.hidden=false;why.textContent=e.plain||e.message;b.textContent='أعد المحاولة'}
+          finally{b.disabled=false}
+        });
+        act.appendChild(b);
+      }
+      act.appendChild(h('a',{href:'https://www.tradingview.com/chart/?symbol='+encodeURIComponent(x.t),target:'_blank',rel:'noopener',text:'TradingView'}));
+      card.appendChild(act);card.appendChild(why);
+      list.appendChild(card);
+    });
+  }
+
+  /* ======================================================
+     8) البدء: نعرض آخر مسح محفوظ
+     ====================================================== */
+  try{var c=JSON.parse(localStorage.getItem('radar2-cache')||'null');if(c&&c.data){data=c.data;$('status').textContent='نتائج آخر مسح ('+new Date(c.at).toLocaleString('ar-SA',{weekday:'short',hour:'2-digit',minute:'2-digit'})+'). اضغط «ابدأ المسح» للتحديث.';render()}}catch(e){}
+  if(!key('fmp')&&!key('alpha'))toggleSettings(true);
+})();
+</script>
+</body>
+</html>

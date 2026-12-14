@@ -976,6 +976,16 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
      10) البدء
      ====================================================== */
   renderChips();renderSrc();
+
+  /* استقبال رمز سهم من الرادار */
+  function takeTicker(t){
+    t=String(t||'').toUpperCase().replace(/[^A-Z.\-]/g,'');if(!t)return;
+    $('ticker').value=t;$('out').hidden=true;$('errBox').hidden=true;$('price').value='';
+    try{localStorage.removeItem('bag-ticker')}catch(e){}
+    window.scrollTo(0,0);toast('الرمز '+t+' جاهز، اضغط «حلل السهم»');
+  }
+  try{var bt=localStorage.getItem('bag-ticker');if(bt)takeTicker(bt)}catch(e){}
+  window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data&&e.data.type==='ticker')takeTicker(e.data.ticker)});
   if(!SOURCES.some(function(s){return key(s.id)}))toggleSettings(true);
 })();
 </script>
