@@ -230,7 +230,11 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
     {id:'finnhub',name:'Finnhub',kind:'quote',
      free:'مجاني: 60 طلبًا بالدقيقة، للسعر اللحظي فقط.',
      paid:'مدفوع: نفس الاستخدام هنا (السعر اللحظي).',
-     signup:'https://finnhub.io/register'}
+     signup:'https://finnhub.io/register'},
+    {id:'tipranks',name:'TipRanks',kind:'extra',
+     free:'اختياري: لزر «رأي TipRanks» فقط (المحللين، Smart Score، الأخبار). كل ضغطة = طلب واحد، ويُحفظ الرأي يومًا كاملًا.',
+     paid:'اختياري: لزر «رأي TipRanks» فقط. كل ضغطة = طلب واحد، ويُحفظ الرأي يومًا كاملًا.',
+     signup:'https://mcp.tipranks.com/dev/signup'}
   ];
   var LS_KEY='chart-analyzer-standalone';
 
@@ -292,7 +296,7 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
       [['free','مجاني'],['paid','مدفوع']].forEach(function(p){
         seg.appendChild(h('button',{type:'button','aria-pressed':String((state.cfg.plans[s.id]||'free')===p[0]),text:p[1],onclick:function(){state.cfg.plans[s.id]=p[0];persist();renderSettings();renderSrc()}}));
       });
-      c.appendChild(seg);
+      if(s.kind!=='extra')c.appendChild(seg);
       c.appendChild(h('p',{class:'small',text:paid(s.id)?s.paid:s.free}));
       c.appendChild(h('p',{class:'small'},'التسجيل: ',h('a',{href:s.signup,target:'_blank',rel:'noopener',text:s.signup.replace(/^https?:\/\//,'')})));
       box.appendChild(c);
@@ -712,6 +716,104 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
   $('stop').addEventListener('click',function(){if(ctl)ctl.abort()});
 
   /* ======================================================
+     8.5) رأي TipRanks (اختياري، بضغطة زر فقط)
+     TipRanks يتكلم بطريقة MCP: نرسل "تعارف" (initialize) ثم نطلب الأداة (tools/call).
+     ====================================================== */
+  var TR_CACHE='tipranks-cache', TR_DAY=864e5;
+  function trCacheGet(tk){try{var c=JSON.parse(localStorage.getItem(TR_CACHE)||'{}')[tk];return c&&Date.now()-c.at<TR_DAY?c:null}catch(e){return null}}
+  function trCacheSet(tk,data){try{var c=JSON.parse(localStorage.getItem(TR_CACHE)||'{}');
+    Object.keys(c).forEach(function(k){if(Date.now()-c[k].at>TR_DAY)delete c[k]});
+    c[tk]={at:Date.now(),data:data};localStorage.setItem(TR_CACHE,JSON.stringify(c))}catch(e){}}
+
+  async function tipranksCall(tool,args){
+    var url='https://mcp.tipranks.com/mcp/?apikey='+encodeURIComponent(key('tipranks'));
+    var sid=null;
+    async function post(body){
+      var hd={'content-type':'application/json','accept':'application/json, text/event-stream'};
+      if(sid)hd['mcp-session-id']=sid;
+      var r;
+      try{r=await fetch(url,{method:'POST',headers:hd,body:JSON.stringify(body)})}
+      catch(e){throw fail('المتصفح ما قدر يتصل بـ TipRanks. غالبًا TipRanks لا يسمح بالاتصال المباشر من المواقع، أو الإنترنت مقطوع.')}
+      var s2=r.headers.get('mcp-session-id');if(s2)sid=s2;
+      var txt=await r.text();
+      if(r.status===401||r.status===403)throw fail('مفتاح TipRanks غير صحيح أو منتهي.');
+      if(r.status===429)throw fail('خلص رصيد TipRanks أو طلبات كثيرة. جرّب لاحقًا.');
+      if(!r.ok&&r.status!==202)throw fail('خطأ من TipRanks (رمز '+r.status+'): '+txt.slice(0,120));
+      if(!txt)return null;
+      if((r.headers.get('content-type')||'').indexOf('event-stream')>-1){
+        var msg=null;txt.split('\n').forEach(function(line){if(line.indexOf('data:')===0){try{var j=JSON.parse(line.slice(5));if(j&&(j.result||j.error))msg=j}catch(e){}}});
+        return msg;
+      }
+      try{return JSON.parse(txt)}catch(e){return null}
+    }
+    var init=await post({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'chart-analyzer',version:'1.0'}}});
+    if(init&&init.error)throw fail('TipRanks رفض الاتصال: '+String(init.error.message||'').slice(0,120));
+    try{await post({jsonrpc:'2.0',method:'notifications/initialized'})}catch(e){}
+    var res=await post({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:tool,arguments:args}});
+    if(!res)throw fail('ما وصل رد من TipRanks.');
+    if(res.error)throw fail('TipRanks: '+String(res.error.message||'').slice(0,160));
+    var R=res.result||{},txt2=R.content&&R.content[0]&&R.content[0].text;
+    if(R.isError)throw fail('TipRanks: '+String(txt2||'خطأ').slice(0,160));
+    var p=R.structuredContent;
+    if(!p&&txt2){try{p=JSON.parse(txt2)}catch(e){p=null}}
+    if(p&&p.result&&!p.assetsData)p=p.result;
+    return p;
+  }
+
+  var CONS={'strong buy':['شراء قوي','up'],'moderate buy':['شراء معتدل','up'],'buy':['شراء','up'],'hold':['احتفاظ','flat'],'neutral':['محايد','flat'],'moderate sell':['بيع معتدل','down'],'sell':['بيع','down'],'strong sell':['بيع قوي','down']};
+  function consPill(v){if(!v)return null;var c=CONS[String(v).toLowerCase()]||[String(v),'mut'];return h('span',{class:'pill '+c[1],text:c[0]})}
+  function sentTxt(v){if(v==null||!isFinite(v))return '-';return (v>=0.6?'إيجابي':v<=0.4?'سلبي':'محايد')+' ('+Math.round(v*100)+'%)'}
+
+  function renderTipranks(box,tk,a,at){
+    box.textContent='';
+    if(!a){box.appendChild(h('p',{class:'small',text:'TipRanks ما عنده بيانات لهذا السهم.'}));return}
+    var it=h('div',{class:'item'});
+    it.appendChild(h('div',{class:'h'},h('b',{text:'Smart Score: '+(a.smartScore!=null?a.smartScore+' / 10':'-')}),consPill(a.analystConsensus)));
+    var rows=[
+      ['رأي كل المحللين',a.analystConsensus?(CONS[String(a.analystConsensus).toLowerCase()]||[a.analystConsensus])[0]:'-'],
+      ['رأي أفضل المحللين',a.bestAnalystConsensus?(CONS[String(a.bestAnalystConsensus).toLowerCase()]||[a.bestAnalystConsensus])[0]:'-'],
+      ['السعر المستهدف (12 شهر)',a.priceTarget!=null?fmt(a.priceTarget)+(a.priceTargetUpside!=null?' ('+(a.priceTargetUpside>=0?'+':'')+(a.priceTargetUpside*100).toFixed(0)+'%)':''):'-'],
+      ['مشاعر الأخبار',sentTxt(a.newsSentiment)],
+      ['صناديق التحوط',sentTxt(a.hedgeFundsScore)],
+      ['المطلعون (Insiders)',sentTxt(a.insiderScore)],
+      ['النتائج المالية القادمة',a.nextEarningsDate?(String(a.nextEarningsDate).slice(0,10)+(a.daysUntilEarnings!=null?' (بعد '+a.daysUntilEarnings+' يوم)':'')):'-'],
+      ['القطاع',a.sector||'-']
+    ];
+    rows.forEach(function(r){it.appendChild(h('div',{class:'fibrow'},h('span',{text:r[0]}),h('span',{class:'num',text:String(r[1])})))});
+    if(a.daysUntilEarnings!=null&&a.daysUntilEarnings>=0&&a.daysUntilEarnings<=3)
+      it.appendChild(h('p',{class:'ctx',text:'⚠ نتائج الشركة خلال '+a.daysUntilEarnings+' يوم: توقع تذبذب عالي وفجوات سعرية.'}));
+    if(a.analystConsensus&&a.bestAnalystConsensus&&String(a.analystConsensus).toLowerCase()!==String(a.bestAnalystConsensus).toLowerCase())
+      it.appendChild(h('p',{class:'ctx',text:'رأي أفضل المحللين يختلف عن رأي الأغلبية، وهذا بحد ذاته إشارة تستحق الانتباه.'}));
+    it.appendChild(h('p',{class:'small',text:'تاريخ الجلب: '+new Date(at).toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})+'. رأي المحللين للمدى الطويل، وليس للمضاربة اليومية.'}));
+    box.appendChild(it);
+  }
+
+  function tipranksSection(tk){
+    var sec=h('section',null,h('h2',{text:'رأي TipRanks'})),box=h('div');
+    if(!key('tipranks')){
+      sec.appendChild(h('p',{class:'small',text:'اختياري: أضف مفتاح TipRanks من ⚙︎ الإعدادات لتظهر آراء المحللين والـ Smart Score.'}));
+      return sec;
+    }
+    var cached=trCacheGet(tk);
+    var btn=h('button',{type:'button',class:'ghost',text:cached?'عرض رأي TipRanks (محفوظ، بدون استهلاك)':'رأي TipRanks (يستهلك طلبًا واحدًا)'});
+    btn.addEventListener('click',async function(){
+      var c=trCacheGet(tk);
+      if(c){renderTipranks(box,tk,c.data,c.at);btn.hidden=true;return}
+      btn.disabled=true;btn.textContent='أجيب رأي TipRanks…';
+      try{
+        var p=await tipranksCall('get_assets_data',{tickers:tk});
+        var a=p&&Array.isArray(p.assetsData)?p.assetsData.filter(function(x){return String(x.ticker).toUpperCase()===tk})[0]||p.assetsData[0]:null;
+        trCacheSet(tk,a||null);renderTipranks(box,tk,a,Date.now());btn.hidden=true;
+      }catch(e){
+        box.textContent='';box.appendChild(h('div',{class:'err',text:e.plain||('خطأ غير متوقع: '+(e.message||''))}));
+        btn.disabled=false;btn.textContent='أعد المحاولة';
+      }
+    });
+    sec.appendChild(btn);sec.appendChild(box);
+    return sec;
+  }
+
+  /* ======================================================
      9) العرض
      ====================================================== */
   function fmt(n){if(n==null||!isFinite(n))return '-';var d=Math.abs(n)>=1?2:4;return n.toFixed(d)}
@@ -832,6 +934,8 @@ details.how ul{margin:8px 0 0;padding-inline-start:18px}
       s3.appendChild(l3);out.appendChild(s3)}
 
     if(d.warnings.length){var s4=h('section',null,h('h2',{text:'تنبيهات'})),ul=h('ul',{class:'warns'});d.warnings.forEach(function(t){ul.appendChild(h('li',{text:t}))});s4.appendChild(ul);out.appendChild(s4)}
+
+    out.appendChild(tipranksSection(tk));
 
     var how=h('details',{class:'how'},h('summary',{text:'كيف وصل لهذه النتيجة؟'}));
     var hl=h('ul');
