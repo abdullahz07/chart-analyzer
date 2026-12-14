@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حقيبة المضارب">
+<meta name="theme-color" content="#0d1117">
+<title>حقيبة المضارب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;600;700&display=swap">
+<style>
+/* الصفحة الرئيسية: ألسنة في الأعلى مثل الدفتر المقسّم، وتحتها صفحة الأداة المختارة.
+   كل أداة ملف مستقل يُفتح داخل إطار (iframe)، فإذا تعطلت أداة لا تتأثر البقية. */
+:root{--bg:#0d1117;--tab:#151b23;--line:#27303c;--fg:#e8edf4;--muted:#8e9aab;--accent:#5aa9ff;
+  --font:'IBM Plex Sans Arabic','Segoe UI',Tahoma,system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font)}
+body{display:flex;flex-direction:column;height:100dvh}
+nav{
+  flex:none;display:flex;gap:4px;align-items:flex-end;overflow-x:auto;scrollbar-width:none;
+  padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));
+  background:var(--bg);border-bottom:1px solid var(--line);
+}
+nav::-webkit-scrollbar{display:none}
+nav button{
+  flex:none;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;
+  background:var(--tab);color:var(--muted);font:inherit;font-size:.92rem;font-weight:600;
+  padding:9px 14px 8px;cursor:pointer;position:relative;top:1px;min-height:42px;
+}
+nav button[aria-selected="true"]{
+  background:var(--bg);color:var(--fg);border-color:var(--line);border-top:3px solid var(--accent);padding-top:7px;
+}
+nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#pages{flex:1;position:relative;min-height:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+</style>
+</head>
+<body>
+<nav role="tablist" aria-label="الأدوات" id="tabs"></nav>
+<div id="pages"></div>
+<script>
+(function(){
+  /* قائمة الألسنة. لإضافة أداة جديدة: ارفع ملفها، وأضف سطرًا هنا. */
+  var TOOLS=[
+    {id:'analyzer',label:'المحلل',file:'analyzer.html'},
+    {id:'quantity',label:'الكمية',file:'quantity.html'},
+    {id:'size',label:'حجم الصفقة',file:'size.html'},
+    {id:'average',label:'المتوسط',file:'average.html'}
+  ];
+  var tabs=document.getElementById('tabs'),pages=document.getElementById('pages'),frames={};
+  var current=null;
+  try{current=localStorage.getItem('bag-tab')}catch(e){}
+  if(!TOOLS.some(function(t){return t.id===current}))current=TOOLS[0].id;
+
+  function show(id){
+    current=id;
+    try{localStorage.setItem('bag-tab',id)}catch(e){}
+    TOOLS.forEach(function(t){
+      var on=t.id===id;
+      t.btn.setAttribute('aria-selected',String(on));
+      t.btn.tabIndex=on?0:-1;
+      /* نحمّل الأداة أول مرة تفتحها فقط، ونبقيها محمّلة حتى لا تضيع أرقامك عند التنقل */
+      if(on&&!frames[t.id]){
+        var f=document.createElement('iframe');
+        f.src=t.file;f.title=t.label;f.id='page-'+t.id;
+        pages.appendChild(f);frames[t.id]=f;
+      }
+      if(frames[t.id])frames[t.id].hidden=!on;
+    });
+    TOOLS.filter(function(t){return t.id===id})[0].btn.scrollIntoView({inline:'nearest',block:'nearest'});
+  }
+
+  TOOLS.forEach(function(t){
+    var b=document.createElement('button');
+    b.type='button';b.role='tab';b.textContent=t.label;b.setAttribute('aria-controls','page-'+t.id);
+    b.addEventListener('click',function(){show(t.id)});
+    b.addEventListener('keydown',function(e){
+      var i=TOOLS.indexOf(t);
+      if(e.key==='ArrowLeft'){show(TOOLS[(i+1)%TOOLS.length].id);TOOLS[(i+1)%TOOLS.length].btn.focus()}
+      if(e.key==='ArrowRight'){var j=(i-1+TOOLS.length)%TOOLS.length;show(TOOLS[j].id);TOOLS[j].btn.focus()}
+    });
+    t.btn=b;tabs.appendChild(b);
+  });
+  show(current);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>حاسبة الكمية</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{
+  --bg:#101614; --card:#18201d; --fg:#e6ece9; --muted:#9aa8a2; --line:#2a3531;
+  --accent:#4fc59a; --accent-soft:#163329; --warn:#e4a35c; --warn-soft:#3a2a16; --loss:#ee7b72;
+  --sans:"IBM Plex Sans Arabic",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 32px}
+main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:20px;font-weight:600;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:14px;margin:2px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+input{font-family:var(--mono);font-size:18px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+  background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box;direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;font-family:var(--sans);font-size:14px;padding:8px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--accent)}
+.hero{background:var(--accent-soft);border:1px solid var(--accent);border-radius:14px;padding:18px 16px;text-align:center}
+.hero .k{font-size:14px;color:var(--accent);font-weight:500}
+.hero .v{font-family:var(--mono);font-size:52px;line-height:1.1;color:var(--accent);font-variant-numeric:tabular-nums}
+.hero .u{font-size:15px;color:var(--fg)}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row:last-child{border-bottom:0}
+.row span:first-child{color:var(--muted)}
+.row b{font-family:var(--mono);font-weight:500;direction:ltr;font-variant-numeric:tabular-nums}
+.loss{color:var(--loss)} .gain{color:var(--accent)}
+.note{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn)}
+.err{font-size:14px;color:var(--loss)}
+.foot{font-size:13px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>حاسبة الكمية</h1>
+    <p class="sub">حدد الدخول والوقف، وتطلع لك الكمية اللي ما تخليك تخسر أكثر من نسبتك.</p>
+  </header>
+
+  <section class="card">
+    <div class="grid">
+      <label>رأس المال
+        <input id="acct" type="number" inputmode="decimal" value="5000">
+      </label>
+      <label>العملة
+        <div class="seg" role="group" aria-label="العملة">
+          <button type="button" id="curSAR" aria-pressed="true">ريال</button>
+          <button type="button" id="curUSD" aria-pressed="false">دولار</button>
+        </div>
+      </label>
+      <label>المخاطرة %
+        <input id="risk" type="number" inputmode="decimal" step="0.25" value="1">
+      </label>
+      <label>سقف الصفقة % من الحساب
+        <input id="cap" type="number" inputmode="decimal" step="5" value="50">
+      </label>
+    </div>
+    <div class="grid">
+      <label>سعر الدخول $
+        <input id="entry" type="number" inputmode="decimal" step="0.01" value="20.00">
+      </label>
+      <label>وقف الخسارة $
+        <input id="stop" type="number" inputmode="decimal" step="0.01" value="19.80">
+      </label>
+    </div>
+    <p class="err" id="err" hidden></p>
+  </section>
+
+  <section class="hero" aria-live="polite">
+    <div class="k">اشترِ</div>
+    <div class="v" id="qty">0</div>
+    <div class="u">سهم</div>
+  </section>
+
+  <p class="note" id="capNote" hidden></p>
+
+  <section class="card">
+    <div class="rows">
+      <div class="row"><span>رأس المال بالدولار</span><b id="oAcct">—</b></div>
+      <div class="row"><span>مخاطرتك المسموحة</span><b id="oRisk">—</b></div>
+      <div class="row"><span>المسافة (الدخول − الوقف)</span><b id="oDist">—</b></div>
+      <div class="row"><span>الكمية حسب المخاطرة</span><b id="oQr">—</b></div>
+      <div class="row"><span>الكمية حسب السقف</span><b id="oQc">—</b></div>
+      <div class="row"><span>قيمة الصفقة</span><b id="oVal">—</b></div>
+      <div class="row"><span>خسارتك لو ضرب الوقف</span><b class="loss" id="oLoss">—</b></div>
+      <div class="row"><span>الهدف الأول (ضعف المخاطرة)</span><b class="gain" id="oT1">—</b></div>
+    </div>
+  </section>
+
+  <p class="foot">الدولار محسوب على 3.75 ريال. أداة تعليمية، مو توصية مالية.</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const RATE=3.75;
+let cur="SAR";
+const ids=["acct","risk","cap","entry","stop"];
+try{const s=JSON.parse(localStorage.getItem("pc")||"null");if(s){ids.forEach(k=>{if(s[k]!=null)$(k).value=s[k]});if(s.cur)cur=s.cur}}catch(e){}
+function setCur(c){cur=c;$("curSAR").setAttribute("aria-pressed",c==="SAR");$("curUSD").setAttribute("aria-pressed",c==="USD");calc()}
+$("curSAR").onclick=()=>setCur("SAR");$("curUSD").onclick=()=>setCur("USD");
+const usd=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+function clear(){["oAcct","oRisk","oDist","oQr","oQc","oVal","oLoss","oT1"].forEach(k=>$(k).textContent="—");$("qty").textContent="0";$("capNote").hidden=true}
+function calc(){
+  const v={};ids.forEach(k=>v[k]=parseFloat($(k).value));
+  try{localStorage.setItem("pc",JSON.stringify({...Object.fromEntries(ids.map(k=>[k,$(k).value])),cur}))}catch(e){}
+  const err=$("err");err.hidden=true;
+  if([v.acct,v.risk,v.cap,v.entry,v.stop].some(x=>!isFinite(x)||x<=0)){err.textContent="عبّي كل الخانات بأرقام أكبر من صفر.";err.hidden=false;return clear()}
+  if(v.stop>=v.entry){err.textContent="الوقف لازم يكون تحت سعر الدخول.";err.hidden=false;return clear()}
+  const acct=cur==="SAR"?v.acct/RATE:v.acct;
+  const riskAmt=acct*v.risk/100, dist=v.entry-v.stop;
+  const qR=Math.floor(riskAmt/dist), qC=Math.floor(acct*v.cap/100/v.entry);
+  const q=Math.max(0,Math.min(qR,qC));
+  $("qty").textContent=q;
+  $("oAcct").textContent=usd(acct);
+  $("oRisk").textContent=usd(riskAmt);
+  $("oDist").textContent=usd(dist);
+  $("oQr").textContent=qR+" سهم";
+  $("oQc").textContent=qC+" سهم";
+  $("oVal").textContent=usd(q*v.entry);
+  $("oLoss").textContent="−"+usd(q*dist);
+  $("oT1").textContent=usd(v.entry+2*dist)+"  (+"+usd(q*2*dist)+")";
+  const n=$("capNote");
+  if(q===0){n.textContent="الوقف بعيد أو السهم غالي على حسابك. قرّب الوقف لمستوى منطقي أو اختار سهم أرخص.";n.hidden=false}
+  else if(qC<qR){n.textContent="خفّضنا الكمية عشان الصفقة ما تتجاوز السقف. خسارتك الفعلية أقل من مخاطرتك المسموحة، وهذا أفضل.";n.hidden=false}
+  else n.hidden=true;
+}
+ids.forEach(k=>$(k).addEventListener("input",calc));
+setCur(cur);
+</script>
+</body>
+</html>

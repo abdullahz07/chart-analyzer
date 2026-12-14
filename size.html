@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حاسبة حجم الصفقة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#0d1117; --surface:#151b23; --surface2:#1b232d; --line:#27303c;
+  --fg:#e8edf4; --muted:#8e9aab; --accent:#5aa9ff;
+  --up:#26c281; --down:#f2573f; --warn:#f0b429;
+  --font-body:'IBM Plex Sans Arabic','Segoe UI',Tahoma,system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.6;
+  padding:20px max(16px,env(safe-area-inset-left,0px)) 48px max(16px,env(safe-area-inset-right,0px));overflow-x:clip}
+main{max-width:640px;margin-inline:auto;display:flex;flex-direction:column;gap:24px}
+h1{font-size:1.6rem;line-height:1.25;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:.85rem;color:var(--muted);font-weight:600;margin:0 0 10px}
+p{margin:0}
+.lede{color:var(--muted);margin-top:6px;max-width:48ch}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:.85rem;color:var(--muted)}
+.field input{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;
+  direction:ltr;text-align:start;font-family:var(--font-mono);font-size:16px;min-height:44px}
+.field input::placeholder{color:var(--muted);opacity:.7;font-family:var(--font-body)}
+.field.wide{grid-column:1/-1}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:44px}
+.ladder{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);border-inline-start:4px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .prices{flex:none}
+.row .info{display:flex;flex-direction:column;gap:2px}
+.row .tag{font-weight:600;font-size:.95rem}
+.row .why{font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
+.row.target{border-inline-start-color:var(--up)} .row.target .tag{color:var(--up)}
+.row.entry{border-inline-start-color:var(--accent);background:var(--surface2)} .row.entry .tag{color:var(--accent)}
+.row.stop{border-inline-start-color:var(--down);background:var(--surface2)} .row.stop .tag{color:var(--down)}
+.row.now{border-inline-start-color:var(--fg)}
+.px{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;
+  font-family:var(--font-mono);font-weight:600;font-size:1.05rem;direction:ltr;min-width:110px;min-height:44px;text-align:center;white-space:nowrap}
+.px.ok{border-color:var(--up);color:var(--up)}
+.note{font-size:.84rem;color:var(--muted)}
+.err{border:1px solid var(--down);background:var(--surface);border-radius:10px;padding:12px 14px}
+.warn{color:var(--warn)}
+.out{display:flex;flex-direction:column;gap:10px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));
+  background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.88rem;z-index:20}
+@media (max-width:420px){.row{flex-direction:column;align-items:stretch;gap:8px}.fields{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>حاسبة حجم الصفقة</h1>
+    <p class="lede">للدخول في سهم وهو يرتفع: كم سهم تشتري، وكم تخسر عند الوقف، وكم تربح عند كل هدف، مع حساب الانزلاق.</p>
+  </header>
+
+  <section>
+    <div class="fields">
+      <div class="field">
+        <label for="cCap">رأس المال ($)</label>
+        <input id="cCap" type="text" inputmode="decimal" placeholder="مثال: 5000" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="cRisk">المخاطرة من رأس المال (%)</label>
+        <input id="cRisk" type="text" inputmode="decimal" value="1" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="cEntry">سعر الدخول</label>
+        <input id="cEntry" type="text" inputmode="decimal" placeholder="14.05" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="cStop">وقف الخسارة</label>
+        <input id="cStop" type="text" inputmode="decimal" placeholder="12.90" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="cT1">الهدف 1</label>
+        <input id="cT1" type="text" inputmode="decimal" placeholder="اختياري" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="cT2">الهدف 2</label>
+        <input id="cT2" type="text" inputmode="decimal" placeholder="اختياري" autocomplete="off">
+      </div>
+      <div class="field wide">
+        <label for="cSlip">انزلاق وفرق السعر للسهم (اختياري)</label>
+        <input id="cSlip" type="text" inputmode="decimal" placeholder="مثال: 0.13" autocomplete="off">
+      </div>
+    </div>
+    <p class="note" style="margin-top:8px">وقت الارتفاع السريع يكون الفرق بين سعر البيع والشراء كبير، والتنفيذ يتأخر. حط الانزلاق المتوقع عشان تكون الحسبة واقعية.</p>
+  </section>
+
+  <section>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0">النتيجة</h2>
+      <button class="ghost" id="clr" type="button">مسح الصفقة</button>
+    </div>
+    <div class="out" id="cOut" aria-live="polite"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+  const $=id=>document.getElementById(id);
+  function h(tag,attrs,...kids){
+    const el=document.createElement(tag);
+    if(attrs) for(const k of Object.keys(attrs)){
+      if(k==='class') el.className=attrs[k];
+      else if(k==='text') el.textContent=attrs[k];
+      else el.setAttribute(k,attrs[k]);
+    }
+    for(const c of kids){ if(c==null||c===false) continue; el.appendChild(typeof c==='string'?document.createTextNode(c):c); }
+    return el;
+  }
+  let tt;
+  function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{el.hidden=true},1600)}
+  function copy(text,node){
+    const done=()=>{if(node){node.classList.add('ok');setTimeout(()=>node.classList.remove('ok'),900)}toast('تم النسخ: '+text)};
+    const fail=()=>{try{const r=document.createRange();r.selectNodeContents(node);const s=getSelection();s.removeAllRanges();s.addRange(r)}catch(e){}toast('حدد الرقم وانسخه يدويًا')};
+    try{navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(text).then(done,fail):fail()}catch(e){fail()}
+  }
+  function normNum(s){
+    return String(s).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-0x0660)
+      .replace(/[۰-۹]/g,c=>c.charCodeAt(0)-0x06F0)
+      .replace(/[٫٬،]/g,c=>c==='٫'?'.':'')
+      .replace(/,/g,'').trim();
+  }
+  const pv=id=>{const v=parseFloat(normNum($(id).value));return isFinite(v)?v:null};
+  const money=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  function crow(cls,tag,why,valueText,copyText){
+    const b=h('button',{type:'button',class:'px',text:valueText,'aria-label':'نسخ '+copyText});
+    b.addEventListener('click',()=>copy(copyText,b));
+    return h('div',{class:'row '+cls},h('div',{class:'prices'},b),h('div',{class:'info'},h('span',{class:'tag',text:tag}),why?h('span',{class:'why',text:why}):null));
+  }
+  function msgRow(tag,why){return h('div',{class:'row'},h('div',{class:'info'},h('span',{class:'tag',text:tag}),h('span',{class:'why',text:why})))}
+
+  function calcUpdate(){
+    const out=$('cOut'); out.textContent='';
+    const cap=pv('cCap'),rp=pv('cRisk'),en=pv('cEntry'),st=pv('cStop'),t1=pv('cT1'),t2=pv('cT2'),slip=pv('cSlip')||0;
+    try{localStorage.setItem('trade-size-calc',JSON.stringify({cap:$('cCap').value,risk:$('cRisk').value,slip:$('cSlip').value}))}catch(e){}
+    if(cap===null||rp===null||en===null||st===null){
+      out.appendChild(h('p',{class:'note',text:'أدخل رأس المال والمخاطرة وسعر الدخول ووقف الخسارة لتظهر الحسبة.'}));return;
+    }
+    if(cap<=0||rp<=0||en<=0||st<=0||slip<0){out.appendChild(h('p',{class:'err',text:'تحقق من الأرقام: يجب أن تكون كلها موجبة.'}));return}
+    if(en===st){out.appendChild(h('p',{class:'err',text:'وقف الخسارة يساوي سعر الدخول.'}));return}
+    const long=st<en;
+    const rps=Math.abs(en-st)+slip;
+    const riskAmt=cap*rp/100;
+    const shares=Math.floor(riskAmt/rps);
+    if(shares<1){
+      out.appendChild(h('p',{class:'err',text:'المخاطرة المسموحة ('+money(riskAmt)+' $) لا تكفي سهماً واحداً بهذا الوقف. قرّب الوقف أو ارفع نسبة المخاطرة.'}));return;
+    }
+    const value=shares*en, loss=shares*rps;
+    const ladder=h('div',{class:'ladder'});
+    ladder.appendChild(crow('entry','عدد الأسهم ('+(long?'شراء':'بيع')+')','المخاطرة المسموحة '+money(riskAmt)+' $',String(shares),String(shares)));
+    ladder.appendChild(crow('now','قيمة الصفقة','تمثل '+(value/cap*100).toFixed(1)+'% من رأس المال','$ '+money(value),value.toFixed(2)));
+    ladder.appendChild(crow('stop','الخسارة عند الوقف','تساوي '+(loss/cap*100).toFixed(2)+'% من رأس المال'+(slip?' شاملة الانزلاق':'')+' · المسافة للوقف '+(Math.abs(en-st)/en*100).toFixed(2)+'%','-$ '+money(loss),loss.toFixed(2)));
+    [[t1,1],[t2,2]].forEach(([t,i])=>{
+      if(t===null) return;
+      if(long?t<=en:t>=en){ladder.appendChild(msgRow('الهدف '+i,'في الاتجاه المعاكس للصفقة. راجع الرقم.'));return}
+      const rew=Math.abs(t-en)-slip;
+      if(rew<=0){ladder.appendChild(msgRow('الهدف '+i,'الانزلاق يلتهم الربح كله عند هذا الهدف.'));return}
+      const rr=rew/rps, profit=shares*rew;
+      ladder.appendChild(crow('target','الربح عند الهدف '+i,'عائد/مخاطرة '+rr.toFixed(2)+' : 1، ويكفي نجاح '+Math.ceil(100/(1+rr))+'% من الصفقات للتعادل','+$ '+money(profit),profit.toFixed(2)));
+    });
+    out.appendChild(ladder);
+    if(value>cap) out.appendChild(h('p',{class:'note warn',text:'قيمة الصفقة أكبر من رأس المال، أي تحتاج رافعة أو هامش. أقصى عدد بدون رافعة: '+Math.floor(cap/en)+' سهم.'}));
+    out.appendChild(h('p',{class:'note',text:'الحسبة قبل العمولات. اضغط أي رقم لنسخه.'}));
+  }
+
+  try{
+    const sc=JSON.parse(localStorage.getItem('trade-size-calc')||'null');
+    if(sc){ if(sc.cap) $('cCap').value=sc.cap; if(sc.risk) $('cRisk').value=sc.risk; if(sc.slip) $('cSlip').value=sc.slip; }
+  }catch(e){}
+  ['cCap','cRisk','cEntry','cStop','cT1','cT2','cSlip'].forEach(id=>$(id).addEventListener('input',calcUpdate));
+  $('clr').addEventListener('click',()=>{['cEntry','cStop','cT1','cT2'].forEach(id=>$(id).value='');calcUpdate();$('cEntry').focus()});
+  calcUpdate();
+}
+</script>
+</body>
+</html>

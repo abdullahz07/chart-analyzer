@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حاسبة متوسط السهم</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#0b110e; --card:#15201a; --fg:#e8f0ec; --muted:#93a39a; --line:#26342c;
+  --accent:#4fcf9f; --accent-fg:#06281c; --accent-soft:#173a2d; --bar:#15201a; --bar-fg:#e8f0ec;
+  --warn:#f0b429; --bad:#ff7a6e; --good:#4fcf9f;
+  --font-body:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.6;margin:0;overflow-x:clip}
+.bar{background:var(--bar);color:var(--bar-fg);padding:14px max(16px,env(safe-area-inset-left,0px))}
+.bar h1{font-size:19px;font-weight:600;margin:0 auto;max-width:520px}
+.main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding:14px max(16px,env(safe-area-inset-left,0px)) 32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font-size:15px;font-weight:600;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+input{width:100%;height:50px;font:inherit;font-size:20px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 12px;text-align:right;font-variant-numeric:tabular-nums;direction:ltr}
+input::placeholder{color:var(--muted);opacity:.6;font-size:16px}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details.card summary{cursor:pointer;font-size:15px;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:28px}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary .sv{font-size:13px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+details.card[open] summary{margin-bottom:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;border-radius:9px;height:44px;font:inherit;font-size:15px;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.hero{background:var(--accent);color:var(--accent-fg);border-radius:16px;padding:18px 16px;text-align:center}
+.hero .k{font-size:14px;opacity:.85}
+.hero .v{font-size:clamp(34px,10vw,46px);font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.hero .d{font-size:14px;opacity:.92;min-height:22px}
+.hero.bad{background:var(--card);color:var(--fg);border:1px solid var(--bad)}
+.hero.bad .v{color:var(--bad);font-size:22px;line-height:1.4}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.stat .v.good{color:var(--good)} .stat .v.bad{color:var(--bad)} .stat .v.warn{color:var(--warn)}
+.msgs{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.msgs li{font-size:14px;padding:8px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line)}
+.msgs li.warn{border-color:var(--warn);color:var(--warn)}
+.msgs li.bad{border-color:var(--bad);color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--muted);font-weight:500;text-align:start;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:9px 4px;border-bottom:1px solid var(--line)}
+td.n{direction:ltr;text-align:right;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr.pick{cursor:pointer}
+.btns{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+button.b{font:inherit;font-size:16px;font-weight:600;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.b.main-btn{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button.b:active{transform:scale(.98)}
+.hint{font-size:13px;color:var(--muted);min-height:20px;margin:0}
+</style>
+</head>
+<body>
+<div class="bar"><h1>حاسبة متوسط السهم</h1></div>
+<div class="main">
+
+  <details class="card" id="setBox">
+    <summary><span>الإعدادات الثابتة</span><span class="sv" id="setSum"></span></summary>
+    <div class="grid">
+      <div class="full"><label for="cap">الكاش المتاح للشراء (ريال) — القوة الشرائية في منصتك</label><input id="cap" type="text" inputmode="decimal" placeholder="مثال: 15000"></div>
+      <div><label for="fee">العمولة لكل أمر ($)</label><input id="fee" type="text" inputmode="decimal" placeholder="0"></div>
+      <div><label for="maxpct">أقصى نسبة للسهم من حسابك (%)</label><input id="maxpct" type="text" inputmode="decimal" placeholder="مثال: 50"></div>
+    </div>
+    <p class="hint" style="margin-top:8px">اكتب الكاش اللي باقي عندك للشراء (بدون قيمة الأسهم اللي تملكها) بالريال، والحاسبة تحوّله للدولار (÷ 3.75). باقي الخانات بالدولار. تنحفظ عندك.</p>
+  </details>
+
+  <div class="card">
+    <h2>مركزي الحالي</h2>
+    <div class="grid">
+      <div><label for="q1">عدد الأسهم</label><input id="q1" type="text" inputmode="decimal" placeholder="100"></div>
+      <div><label for="p1">متوسط السعر</label><input id="p1" type="text" inputmode="decimal" placeholder="11.00"></div>
+      <div class="full"><label for="px">سعر السهم الآن (سعر الشراء)</label><input id="px" type="text" inputmode="decimal" placeholder="10.00"></div>
+    </div>
+  </div>
+
+  <div class="seg" role="group" aria-label="طريقة الحساب">
+    <button type="button" id="mT" aria-pressed="true">عندي متوسط مستهدف</button>
+    <button type="button" id="mQ" aria-pressed="false">عندي عدد أسهم</button>
+  </div>
+
+  <div class="card" id="goalT">
+    <label for="tg">المتوسط اللي تبي توصله</label>
+    <input id="tg" type="text" inputmode="decimal" placeholder="10.50">
+  </div>
+  <div class="card" id="goalQ" hidden>
+    <label for="q2">عدد الأسهم اللي بتشتريها</label>
+    <input id="q2" type="text" inputmode="decimal" placeholder="100">
+  </div>
+
+  <div class="hero" id="hero" aria-live="polite">
+    <div class="k" id="hk">النتيجة</div>
+    <div class="v" id="hv">—</div>
+    <div class="d" id="hd"></div>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat"><div class="k">المتوسط الجديد</div><div class="v" id="sAvg">—</div></div>
+    <div class="stat"><div class="k">تكلفة الشراء</div><div class="v" id="sCost">—</div></div>
+    <div class="stat"><div class="k">إجمالي الأسهم</div><div class="v" id="sQty">—</div></div>
+    <div class="stat"><div class="k">الكاش المتبقي</div><div class="v" id="sCash">—</div></div>
+    <div class="stat"><div class="k">الربح/الخسارة الحالية</div><div class="v" id="sPL">—</div></div>
+    <div class="stat"><div class="k">نسبة السهم من حسابك</div><div class="v" id="sPct">—</div></div>
+    <div class="stat"><div class="k">ارتفاع تحتاجه للتعادل (قبل)</div><div class="v" id="sBe0">—</div></div>
+    <div class="stat"><div class="k">ارتفاع تحتاجه للتعادل (بعد)</div><div class="v" id="sBe1">—</div></div>
+  </div>
+
+  <ul class="msgs" id="msgs"></ul>
+
+  <div class="card" id="scen">
+    <h2>لو دخلت بجزء من الكاش المتاح</h2>
+    <table>
+      <thead><tr><th>الكاش</th><th>الأسهم</th><th>المتوسط</th><th>التعادل</th></tr></thead>
+      <tbody id="scBody"></tbody>
+    </table>
+    <p class="hint" style="margin-top:8px">اضغط أي سطر عشان تعتمده كعدد أسهم.</p>
+  </div>
+
+  <div class="btns">
+    <button class="b main-btn" id="apply" type="button">نفذت الشراء: اعتمده كمركز</button>
+    <button class="b" id="reset" type="button">مسح الصفقة</button>
+  </div>
+  <p class="hint" id="hint">بعد ما تشتري فعلاً، اعتمد الشراء عشان يصير مركزك الجديد وتحسب فوقه.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const IDS=['cap','fee','maxpct','q1','p1','px','tg','q2'];
+let mode='T';
+const norm=s=>String(s).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-0x0660).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-0x06F0).replace(/[٫]/g,'.').replace(/[,،٬\s]/g,'');
+const g=id=>{const v=parseFloat(norm($(id).value));return isFinite(v)?v:0};
+const f=(n,d)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pd=n=>Math.abs(n)<1?4:Math.abs(n)<10?3:2;
+const money=n=>(n<0?'-':'')+'$'+f(Math.abs(n),2);
+const set=(id,t,cls)=>{const e=$(id);e.textContent=t;e.className='v'+(cls?' '+cls:'')};
+
+function save(){try{const o={mode};IDS.forEach(i=>o[i]=$(i).value);localStorage.setItem('avgcalc2',JSON.stringify(o))}catch(e){}}
+function load(){
+  try{
+    const o=JSON.parse(localStorage.getItem('avgcalc2')||'null');
+    if(o){IDS.forEach(i=>{if(o[i]!=null)$(i).value=o[i]});if(o.mode==='Q')mode='Q'}
+  }catch(e){}
+}
+function setMode(m){mode=m;$('mT').setAttribute('aria-pressed',m==='T');$('mQ').setAttribute('aria-pressed',m==='Q');$('goalT').hidden=m!=='T';$('goalQ').hidden=m!=='Q';calc()}
+
+// عدد الأسهم المطلوب ليصير المتوسط = T
+function sharesFor(q1,p1,p,T,fee){return (q1*p1+fee-T*q1)/(T-p)}
+function avgAfter(q1,p1,p,x,fee){return (q1*p1+x*p+(x>0?fee:0))/(q1+x)}
+
+function calc(){
+  const SAR=3.75,capSar=g('cap'),cashIn=capSar/SAR,fee=g('fee'),maxpct=g('maxpct'),q1=g('q1'),p1=g('p1'),p=g('px'),T=g('tg');
+  $('setSum').textContent=cashIn?('الكاش '+f(capSar,0)+' ر.س ('+money(cashIn)+')'+(fee?' · عمولة '+money(fee):'')+(maxpct?' · حد '+f(maxpct,0)+'%':'')):'اضغط لإضافتها';
+  const msgs=[];const hero=$('hero');hero.className='hero';
+  const cash=cashIn?cashIn:null;
+  const cap=cashIn?cashIn+q1*(p||p1):0;
+  let x=null;
+
+  if(mode==='T'){
+    $('hk').textContent='تحتاج تشتري';
+    if(!(q1>0&&p1>0&&p>0&&T>0)){$('hv').textContent='—';$('hd').textContent='اكتب مركزك وسعر السهم الآن والمتوسط المستهدف.'}
+    else if(Math.abs(p-p1)<1e-9){hero.className='hero bad';$('hv').textContent='السعر الحالي يساوي متوسطك';$('hd').textContent='الشراء بنفس السعر ما يغيّر المتوسط.'}
+    else if(p<p1 && !(T<p1 && T>p)){hero.className='hero bad';$('hv').textContent=T>=p1?'المستهدف لازم يكون أقل من متوسطك ('+f(p1,pd(p1))+')':'المستهدف لازم يكون أعلى من سعر الشراء ('+f(p,pd(p))+')';$('hd').textContent='المتوسط الجديد دايماً بين متوسطك وسعر الشراء.'}
+    else if(p>p1 && !(T>p1 && T<p)){hero.className='hero bad';$('hv').textContent='المستهدف لازم يكون بين '+f(p1,pd(p1))+' و '+f(p,pd(p));$('hd').textContent='أنت تعزز على سعر أعلى من متوسطك، فالمتوسط بيرتفع.'}
+    else{
+      const raw=sharesFor(q1,p1,p,T,fee);
+      x=p<p1?Math.ceil(raw-1e-9):Math.floor(raw+1e-9);
+      if(x<1){hero.className='hero bad';$('hv').textContent='ما يمديك توصل لهذا المتوسط';$('hd').textContent='العمولة أكبر من الفرق. جرّب متوسط أبعد.';x=null}
+      else{
+        $('hv').textContent=f(x,0)+' سهم';
+        $('hd').textContent='بسعر '+f(p,pd(p))+' = '+money(x*p+fee)+(p>p1?' (هذا أقصى عدد ما يتجاوز المستهدف)':'');
+      }
+    }
+  }else{
+    $('hk').textContent='المتوسط الجديد';
+    const q2=g('q2');
+    if(q1>=0&&p>0&&q2>0&&(q1+q2)>0){x=q2;const a=avgAfter(q1,p1,p,x,fee);$('hv').textContent=f(a,pd(a));$('hd').textContent=q1>0&&p1>0?('من '+f(p1,pd(p1))+' إلى '+f(a,pd(a))):''}
+    else{$('hv').textContent='—';$('hd').textContent='اكتب مركزك وسعر السهم الآن وعدد الأسهم.'}
+  }
+
+  const plNow=q1>0&&p1>0&&p>0?(p-p1)*q1:null;
+  set('sPL',plNow==null?'—':(plNow>=0?'+':'')+money(plNow)+(p1?'  ('+(plNow>=0?'+':'')+f((p/p1-1)*100,1)+'%)':''),plNow==null?'':plNow>=0?'good':'bad');
+  set('sBe0',q1>0&&p1>0&&p>0?(p>=p1?'رابح الحين':'+'+f((p1/p-1)*100,1)+'%'):'—',p>=p1?'good':'');
+  if(x!=null&&x>0){
+    const a=avgAfter(q1,p1,p,x,fee),cost=x*p+fee,tq=q1+x;
+    set('sAvg',f(a,pd(a)));set('sCost',money(cost));set('sQty',f(tq,0));
+    set('sBe1',p>=a?'رابح الحين':'+'+f((a/p-1)*100,1)+'%',p>=a?'good':'');
+    if(cash!=null){
+      const left=cash-cost;set('sCash',money(left),left<0?'bad':'');
+      const pos=tq*p, pct=cap?pos/cap*100:null;
+      set('sPct',pct==null?'—':f(pct,1)+'%',maxpct&&pct>maxpct?'warn':'');
+      if(left<0){
+        const maxX=Math.floor(Math.max(0,cash-fee)/p);
+        const best=maxX>0?avgAfter(q1,p1,p,maxX,fee):null;
+        msgs.push(['bad','الكاش المتاح '+money(cash)+' ما يكفي. ينقصك '+money(-left)+'.'+(best!=null?' أقصى ما تقدر: '+f(maxX,0)+' سهم، والمتوسط يصير '+f(best,pd(best))+'.':'')]);
+      }
+      if(maxpct&&pct>maxpct) msgs.push(['warn','السهم بيصير '+f(pct,1)+'% من حسابك، وهذا فوق حدك ('+f(maxpct,0)+'%).']);
+    }else{set('sCash','—');set('sPct','—')}
+    if(p<p1&&cap&&cost>cap*0.25) msgs.push(['warn','تنبيه: تنزيل المتوسط يزيد خسارتك لو كمل السهم نزول. حدد وقف للمركز كامل.']);
+  }else{['sAvg','sCost','sQty','sBe1'].forEach(i=>set(i,'—'));set('sCash',cash!=null?money(cash):'—');set('sPct',cap&&q1&&p?f(q1*p/cap*100,1)+'%':'—')}
+  if(!cashIn) msgs.push(['','أضف الكاش المتاح في «الإعدادات الثابتة» عشان أحسب لك الكاش المتبقي ونسبة السهم.']);
+  $('msgs').innerHTML='';msgs.forEach(([c,t])=>{const li=document.createElement('li');if(c)li.className=c;li.textContent=t;$('msgs').appendChild(li)});
+
+  const body=$('scBody');body.innerHTML='';
+  const show=cash!=null&&cash>0&&p>0&&q1>=0;
+  $('scen').hidden=!show;
+  if(show){
+    [0.25,0.5,0.75,1].forEach(r=>{
+      const n=Math.floor(Math.max(0,cash*r-fee)/p); if(n<1) return;
+      const a=avgAfter(q1,p1,p,n,fee), be=p>=a?'رابح':'+'+f((a/p-1)*100,1)+'%';
+      const tr=document.createElement('tr');tr.className='pick';tr.tabIndex=0;
+      [[f(r*100,0)+'% · '+money(cash*r),''],[f(n,0),'n'],[f(a,pd(a)),'n'],[be,'n']].forEach(([t,c])=>{const td=document.createElement('td');if(c)td.className=c;td.textContent=t;tr.appendChild(td)});
+      const pick=()=>{$('q2').value=n;setMode('Q');$('hero').scrollIntoView({behavior:'smooth',block:'center'})};
+      tr.addEventListener('click',pick);tr.addEventListener('keydown',e=>{if(e.key==='Enter')pick()});
+      body.appendChild(tr);
+    });
+  }
+  save();
+}
+
+IDS.forEach(i=>$(i).addEventListener('input',calc));
+$('mT').addEventListener('click',()=>setMode('T'));
+$('mQ').addEventListener('click',()=>setMode('Q'));
+$('apply').addEventListener('click',()=>{
+  const q1=g('q1'),p1=g('p1'),p=g('px'),fee=g('fee');
+  let x=null;
+  if(mode==='Q') x=g('q2');
+  else { const T=g('tg'); if(q1>0&&p>0&&T>0&&Math.abs(T-p)>1e-9){const raw=sharesFor(q1,p1,p,T,fee); x=p<p1?Math.ceil(raw-1e-9):Math.floor(raw+1e-9);} }
+  if(!(x>0)||!(p>0)){$('hint').textContent='ما فيه شراء صحيح أعتمده. تأكد من الأرقام.';return}
+  const a=avgAfter(q1,p1,p,x,fee),tq=q1+x;
+  $('q1').value=tq;$('p1').value=Math.round(a*10000)/10000;$('q2').value='';$('tg').value='';
+  $('hint').textContent='تم. مركزك صار '+f(tq,0)+' سهم بمتوسط '+f(a,pd(a))+'.';
+  calc();
+});
+$('reset').addEventListener('click',()=>{['q1','p1','px','tg','q2'].forEach(i=>$(i).value='');$('hint').textContent='تم مسح الصفقة. الإعدادات الثابتة باقية.';calc()});
+load();
+try{if(!localStorage.getItem('avgcalc2-seen')){$('setBox').open=!g('cap');localStorage.setItem('avgcalc2-seen','1')}}catch(e){}
+setMode(mode);
+}
+</script>
+</body>
+</html>
